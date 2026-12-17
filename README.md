@@ -4,6 +4,16 @@
 
 A mobile-responsive prompt-to-video animation studio that turns natural-language prompts into **1080×1920 vertical videos** with human neural voiceovers, synced captions, and background soundtracks.
 
+<p align="center">
+  <img src="docs/animationvideo-demo.gif" alt="AnimationVideo Demo — Prompt to 1080x1920 Vertical Video" width="280" />
+</p>
+
+## What It Does
+
+1. **Type a Prompt & Pick Duration:** Enter any scene idea (e.g. *"A futuristic rocket launching from Mars into deep space"*), choose `5s–45s`, and select an available Gemini model (or run 100% offline with the built-in Procedural Engine).
+2. **Second-by-Second Breakdown:** Generates a per-second timeline showing exact **Scene** visuals, **Voice** narration, and **Caption** text — with an inline **Human Voiceover** selector and **Captions: ON/OFF** toggle.
+3. **Preview Live & Export:** Watch the 9:16 animation with synced audio in your browser, then click **Generate** to render a `1080×1920` MP4 + Instagram safe-area contact sheet locally (or export directly in-browser on Vercel).
+
 ## Features
 
 - **Prompt-to-Scene Generation:** Describe any scene and generate a custom HTML5 Canvas + GSAP animation (`1080×1920`, 30 fps) using **Gemini AI** (auto-fetching available models for your key via `/api/gemini-models`) or the built-in **Procedural Scene Engine** (works offline with zero API keys).
