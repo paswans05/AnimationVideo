@@ -24,6 +24,7 @@ import {
 import type { SkillMeta } from '@/lib/skills';
 import type { TimelineBeat } from '@/lib/customScene';
 import type { RenderJob } from '@/lib/jobs';
+import type { GeminiModelOption } from '@/app/api/gemini-models/route';
 
 type StageTab = 'preview' | 'video' | 'sheet';
 
@@ -62,6 +63,13 @@ export default function StudioPage() {
   const [showHtmlEditor, setShowHtmlEditor] = useState(false);
 
   const [hasGeminiKey, setHasGeminiKey] = useState(false);
+  const [maskedGeminiKey, setMaskedGeminiKey] = useState('');
+  const [geminiModels, setGeminiModels] = useState<GeminiModelOption[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>('gemini-2.5-flash');
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [videoDuration, setVideoDuration] = useState<number>(5);
+  const [durationMenuOpen, setDurationMenuOpen] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
 
   const [generating, setGenerating] = useState(false);
@@ -87,13 +95,53 @@ export default function StudioPage() {
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const modelMenuRef = useRef<HTMLDivElement | null>(null);
+  const durationMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (modelMenuRef.current && !modelMenuRef.current.contains(e.target as Node)) {
+        setModelMenuOpen(false);
+      }
+      if (durationMenuRef.current && !durationMenuRef.current.contains(e.target as Node)) {
+        setDurationMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
+  const fetchGeminiModels = useCallback(async () => {
+    setModelsLoading(true);
+    try {
+      const res = await fetch('/api/gemini-models');
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data.models) ? (data.models as GeminiModelOption[]) : [];
+        setGeminiModels(list);
+        if (data.recommendedModel) {
+          setSelectedModel(data.recommendedModel);
+        }
+      } else {
+        setGeminiModels([]);
+      }
+    } catch {
+      setGeminiModels([]);
+    } finally {
+      setModelsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     fetchJobs();
     fetch('/api/key')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d && typeof d.hasKey === 'boolean') setHasGeminiKey(d.hasKey);
+        if (d && typeof d.hasKey === 'boolean') {
+          setHasGeminiKey(d.hasKey);
+          setMaskedGeminiKey(typeof d.maskedKey === 'string' ? d.maskedKey : '');
+          if (d.hasKey) fetchGeminiModels();
+        }
       })
       .catch(() => { });
     fetch('/api/capabilities')
@@ -180,6 +228,8 @@ export default function StudioPage() {
           body: JSON.stringify({
             prompt: promptText,
             skillId: skillChoice,
+            model: selectedModel,
+            duration: videoDuration,
           }),
         });
         const data = await res.json();
@@ -211,7 +261,7 @@ export default function StudioPage() {
         setGenerating(false);
       }
     },
-    [refreshPreview]
+    [refreshPreview, selectedModel, videoDuration]
   );
 
   useEffect(() => {
@@ -418,6 +468,12 @@ export default function StudioPage() {
       if (res.ok) {
         const data = await res.json();
         setHasGeminiKey(Boolean(data.hasKey));
+        setMaskedGeminiKey(typeof data.maskedKey === 'string' ? data.maskedKey : '');
+        if (data.hasKey) {
+          await fetchGeminiModels();
+        } else {
+          setGeminiModels([]);
+        }
       }
     } catch {
       // ignore
@@ -552,18 +608,118 @@ export default function StudioPage() {
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setHasClickedGenerate(true);
-                  generateFromPrompt(prompt, 'custom');
-                }}
-                disabled={generating || !prompt.trim()}
-                className={`${BRUTAL_BTN} bg-amber-400 px-5 py-2.5 text-sm text-zinc-950 hover:bg-amber-300`}
-              >
-                {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
-                {generating ? 'Generating...' : 'Generate Scene'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div ref={durationMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setDurationMenuOpen((v) => !v)}
+                    className={`${BRUTAL_BTN} h-10 bg-[#FFFDF7] px-3.5 text-xs text-zinc-950 hover:bg-amber-100`}
+                  >
+                    <span className="font-mono text-amber-600">Duration:</span>
+                    <span className="font-mono font-bold">{videoDuration}s</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${durationMenuOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {durationMenuOpen && (
+                    <div className="absolute right-0 top-full z-30 mt-2 w-36 rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B]">
+                      {[5, 10, 15, 20, 30, 45].map((sec) => {
+                        const active = sec === videoDuration;
+                        return (
+                          <button
+                            key={sec}
+                            type="button"
+                            onClick={() => {
+                              setVideoDuration(sec);
+                              setDurationMenuOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs font-bold transition ${
+                              active
+                                ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
+                                : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
+                            }`}
+                          >
+                            <span>{sec}s</span>
+                            {sec === 5 && (
+                              <span className="rounded border border-zinc-900 bg-amber-100 px-1 text-[10px]">
+                                Fast
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {hasGeminiKey && (
+                  <div ref={modelMenuRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => !modelsLoading && geminiModels.length > 0 && setModelMenuOpen((v) => !v)}
+                      className={`${BRUTAL_BTN} h-10 bg-[#FFFDF7] px-3.5 text-xs text-zinc-950 hover:bg-amber-100`}
+                    >
+                      <span className="font-mono text-amber-600">Model:</span>
+                      <span className="max-w-[160px] truncate font-mono font-bold">
+                        {modelsLoading
+                          ? 'Checking...'
+                          : geminiModels.length > 0
+                          ? selectedModel
+                          : 'No models'}
+                      </span>
+                      {geminiModels.length > 0 && (
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${modelMenuOpen ? 'rotate-180' : ''}`}
+                        />
+                      )}
+                    </button>
+
+                    {modelMenuOpen && geminiModels.length > 0 && (
+                      <div className="absolute right-0 top-full z-30 mt-2 max-h-64 w-72 overflow-y-auto rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B]">
+                        {geminiModels.map((m) => {
+                          const active = m.id === selectedModel;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedModel(m.id);
+                                setModelMenuOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left font-mono text-xs font-bold transition ${
+                                active
+                                  ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
+                                  : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
+                              }`}
+                            >
+                              <span className="truncate">{m.id}</span>
+                              {m.isFlash && (
+                                <span className="shrink-0 rounded border border-zinc-900 bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-zinc-950">
+                                  Free/Fast
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHasClickedGenerate(true);
+                    generateFromPrompt(prompt, 'custom');
+                  }}
+                  disabled={generating || !prompt.trim()}
+                  className={`${BRUTAL_BTN} h-10 bg-amber-400 px-4 text-xs text-zinc-950 hover:bg-amber-300`}
+                >
+                  {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+                  {generating ? 'Generating...' : 'Generate Scene'}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -972,11 +1128,17 @@ export default function StudioPage() {
               Add your Gemini API key so AI writes a custom HTML5 + GSAP animated scene for every prompt.
               Without a key, the studio uses its built-in procedural scene engine.
             </p>
+            {hasGeminiKey && maskedGeminiKey && (
+              <div className="mb-3 flex items-center justify-between rounded-lg border-2 border-zinc-900 bg-emerald-100 px-3 py-2 font-mono text-xs text-zinc-950">
+                <span className="font-bold">Saved Token:</span>
+                <span>{maskedGeminiKey}</span>
+              </div>
+            )}
             <input
               type="password"
               defaultValue=""
               id="gemini-key-input"
-              placeholder={hasGeminiKey ? '•••••••••••••••• (saved in cookie)' : 'AIza...'}
+              placeholder={hasGeminiKey ? maskedGeminiKey || 'Saved in cookie' : 'AIza...'}
               className="mb-4 w-full rounded-lg border-2 border-zinc-900 bg-white px-3 py-2 font-mono text-sm text-zinc-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
             />
             <div className="flex justify-end gap-2">

@@ -149,11 +149,11 @@ export function buildTimeline(
   }));
 }
 
-export function generateProceduralScene(prompt: string): CustomSceneResult {
+export function generateProceduralScene(prompt: string, durationSec = 5.0): CustomSceneResult {
   const seed = hashString(prompt || 'AnimationVideo');
   const { theme, bg1, bg2, accent, accent2 } = detectTheme(prompt);
   const [beat1, beat2, beat3] = splitBeats(prompt);
-  const duration = 5.0;
+  const duration = Math.min(60, Math.max(3, Number(durationSec) || 5.0));
   const captions = buildCaptionsForPrompt(prompt, duration);
   const voiceText = prompt.trim().slice(0, 180);
   const timeline = buildTimeline(theme, captions, voiceText);

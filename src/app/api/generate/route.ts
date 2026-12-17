@@ -10,12 +10,20 @@ interface GenerateBody {
   prompt?: string;
   skillId?: string;
   apiKey?: string;
+  model?: string;
+  duration?: number;
+}
+
+function sanitizeModelId(model?: string): string {
+  const m = (model || '').trim().replace(/^models\//, '');
+  return /^gemini-[a-zA-Z0-9._-]+$/.test(m) ? m : 'gemini-2.5-flash';
 }
 
 async function callGeminiPreset(
   apiKey: string,
   prompt: string,
-  selectedSkill: SkillMeta
+  selectedSkill: SkillMeta,
+  modelId: string
 ): Promise<{ skillId: string; spec: Record<string, unknown> } | null> {
   const systemInstruction = `You are the AI director for AnimationVideo Studio.
 Generate a valid spec JSON object for the "${selectedSkill.id}" (${selectedSkill.name}) skill: ${selectedSkill.tagline}
@@ -25,9 +33,9 @@ Defaults: ${JSON.stringify(selectedSkill.defaults)}
 Return ONLY valid JSON: { "spec": { ... } }`;
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      modelId
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -51,7 +59,9 @@ Return ONLY valid JSON: { "spec": { ... } }`;
 
 async function callGeminiCustomScene(
   apiKey: string,
-  prompt: string
+  prompt: string,
+  modelId: string,
+  targetDuration: number
 ): Promise<{ spec: Record<string, unknown>; html: string; timeline: TimelineBeat[] } | null> {
   const systemInstruction = `You are an expert motion graphics engineer creating a 1080x1920 vertical HTML5 Canvas + GSAP animation for the user's prompt.
 Create a UNIQUE, visually rich animated scene specifically depicting what the user asked for (characters, objects, environment, motion, lighting, and kinetic typography). Do NOT make a generic template.
@@ -72,15 +82,15 @@ Return ONLY valid JSON:
 {
   "title": "short headline from prompt",
   "subtitle": "short supporting line",
-  "duration": 5.0,
+  "duration": ${targetDuration},
   "accent": "#rrggbb",
   "html": "<!doctype html>..."
 }`;
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      modelId
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -102,7 +112,7 @@ Return ONLY valid JSON:
     return null;
   }
 
-  const dur = Number(parsed.duration || 5.0);
+  const dur = targetDuration;
   const captions = buildCaptionsForPrompt(prompt, dur);
   const voiceText = prompt.trim().slice(0, 180);
   const timeline = Array.isArray(parsed.timeline) ? parsed.timeline : buildTimeline('abstract', captions, voiceText);
@@ -133,12 +143,14 @@ export async function POST(req: NextRequest) {
 
     const cookieKey = req.cookies.get('animationvideo_gemini_key')?.value || '';
     const apiKey = (body.apiKey || cookieKey || process.env.GEMINI_API_KEY || '').trim();
+    const modelId = sanitizeModelId(body.model);
+    const targetDuration = Math.min(60, Math.max(3, Number(body.duration) || 5));
     const isCustomMode = !body.skillId || body.skillId === 'auto' || body.skillId === 'custom';
 
     if (isCustomMode) {
       if (apiKey) {
         try {
-          const aiScene = await callGeminiCustomScene(apiKey, prompt);
+          const aiScene = await callGeminiCustomScene(apiKey, prompt, modelId, targetDuration);
           if (aiScene) {
             return NextResponse.json({
               skillId: 'custom',
@@ -149,7 +161,7 @@ export async function POST(req: NextRequest) {
             });
           }
         } catch (err) {
-          const proc = generateProceduralScene(prompt);
+          const proc = generateProceduralScene(prompt, targetDuration);
           return NextResponse.json({
             skillId: 'custom',
             spec: proc.spec,
@@ -161,7 +173,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const proc = generateProceduralScene(prompt);
+      const proc = generateProceduralScene(prompt, targetDuration);
       return NextResponse.json({
         skillId: 'custom',
         spec: proc.spec,
@@ -178,7 +190,7 @@ export async function POST(req: NextRequest) {
 
     if (apiKey) {
       try {
-        const res = await callGeminiPreset(apiKey, prompt, requestedSkill);
+        const res = await callGeminiPreset(apiKey, prompt, requestedSkill, modelId);
         if (res) {
           return NextResponse.json({ skillId: res.skillId, spec: res.spec, mode: 'gemini' });
         }
