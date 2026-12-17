@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -97,7 +98,8 @@ export default function StudioPage() {
   const durationMenuRef = useRef<HTMLDivElement | null>(null);
   const voiceMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const isBusy = generating || previewLoading || activeJob?.status === 'running';
+  const isVideoGenerating = previewLoading || activeJob?.status === 'running';
+  const isBusy = generating || isVideoGenerating;
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -250,10 +252,11 @@ export default function StudioPage() {
         setTimeline(Array.isArray(data.timeline) ? data.timeline : []);
         setGenMode(data.mode);
         setLastGeneratedPrompt(promptText.trim());
+        setPreviewHtml(null);
+        setPreviewAudioUrl(null);
         if (data.warning) {
           setErrorMsg(`Gemini fallback used: ${data.warning}`);
         }
-        await refreshPreview(data.skillId, data.spec, data.customHtml ?? null);
         return {
           skillId: data.skillId as string,
           spec: data.spec as Record<string, unknown>,
@@ -265,7 +268,7 @@ export default function StudioPage() {
         setGenerating(false);
       }
     },
-    [refreshPreview, selectedModel, videoDuration]
+    [selectedModel, videoDuration]
   );
 
   const handleBrowserExport = async (renderSkillId: string, renderSpec: Record<string, unknown>) => {
@@ -393,6 +396,7 @@ export default function StudioPage() {
     let renderHtml = customHtml;
 
     if (prompt.trim() && prompt.trim() !== lastGeneratedPrompt.trim()) {
+      setHasClickedGenerate(true);
       const generated = await generateFromPrompt(prompt, 'custom');
       if (generated) {
         renderSkillId = generated.skillId;
@@ -400,6 +404,8 @@ export default function StudioPage() {
         renderHtml = generated.customHtml;
       }
     }
+
+    await refreshPreview(renderSkillId, renderSpec, renderHtml);
 
     if (!serverRender) {
       await handleBrowserExport(renderSkillId, renderSpec);
@@ -572,6 +578,26 @@ export default function StudioPage() {
     </div>
       </header>
 
+      {/* Top Alert Banner for Errors */}
+      {errorMsg && (
+        <div className="fixed inset-x-0 top-24 z-50 mx-auto w-full max-w-3xl px-3 sm:px-6 md:top-20">
+          <div className="flex items-start justify-between gap-3 rounded-xl border-2 border-zinc-900 bg-rose-200 px-4 py-3 font-mono text-xs font-bold text-zinc-950 shadow-[4px_4px_0px_0px_#18181B]">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
+              <span className="break-words">{errorMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorMsg(null)}
+              aria-label="Dismiss alert"
+              className="shrink-0 rounded-md border border-zinc-900 bg-white p-1 text-zinc-900 hover:bg-rose-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Workspace */}
       <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-5 px-3 pb-5 pt-28 sm:gap-6 sm:px-6 sm:pb-8 md:pt-24 lg:grid-cols-12">
         {/* Left Column: Prompt, Audio & Actions */}
@@ -739,7 +765,9 @@ export default function StudioPage() {
                     onClick={() => {
                       const next = !showCaptions;
                       setShowCaptions(next);
-                      refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
+                      if (previewHtml) {
+                        refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
+                      }
                     }}
                     className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition disabled:pointer-events-none disabled:opacity-50 ${showCaptions ? 'bg-emerald-200 text-zinc-950' : 'bg-zinc-200 text-zinc-700'
                       }`}
@@ -814,7 +842,9 @@ export default function StudioPage() {
                                   onClick={() => {
                                     setVoice(v.id);
                                     setVoiceMenuOpen(false);
-                                    refreshPreview(activeSkillId, spec, customHtml, audioPreset, v.id, showCaptions, voiceText);
+                                    if (previewHtml) {
+                                      refreshPreview(activeSkillId, spec, customHtml, audioPreset, v.id, showCaptions, voiceText);
+                                    }
                                   }}
                                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-xs font-bold transition ${active
                                       ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
@@ -886,13 +916,6 @@ export default function StudioPage() {
     </div>
           )}
 
-          {/* Error Banner */}
-          {errorMsg && (
-            <div className="rounded-xl border-2 border-zinc-900 bg-rose-100 px-4 py-3 font-mono text-xs font-medium text-rose-950 shadow-[3px_3px_0px_0px_#18181B]">
-              {errorMsg}
-    </div>
-          )}
-
         </section>
 
         {/* Right Column: Actions + 9:16 Stage + Logs + History */}
@@ -905,12 +928,12 @@ export default function StudioPage() {
               disabled={isBusy || !prompt.trim()}
               className={`${BRUTAL_BTN} w-full bg-emerald-400 px-5 py-3 text-sm text-zinc-950 hover:bg-emerald-300`}
             >
-              {isBusy ? (
+              {isVideoGenerating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Film className="h-4 w-4" />
               )}
-              {isBusy ? 'Generating...' : 'Generate'}
+              {isVideoGenerating ? 'Generating...' : 'Generate'}
             </button>
     </div>
 
@@ -1024,7 +1047,11 @@ export default function StudioPage() {
                         <Sparkles className="h-7 w-7 text-amber-500" />
                       )}
                       <p className="font-mono text-xs font-bold text-zinc-900">
-                        {previewLoading ? 'Building Live Preview...' : 'Enter a prompt & click Generate Scene'}
+                        {previewLoading
+                          ? 'Building Live Preview...'
+                          : hasClickedGenerate && timeline.length > 0
+                          ? 'Scene & Breakdown ready! Click Generate to build video.'
+                          : 'Enter a prompt & click Generate Scene'}
                       </p>
     </div>
                   )}

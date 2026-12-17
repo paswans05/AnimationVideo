@@ -64,7 +64,11 @@ function splitBeats(prompt: string): [string, string, string] {
 }
 
 export function buildNarrationForPrompt(prompt: string, theme: string): string {
-  const clean = prompt.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+  const clean = prompt
+    .replace(/\bScene\s*\d+\s*:\s*/gi, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[.!?]+$/, '');
   if (!clean) return 'Watch this custom animated scene come to life.';
   if (clean.split(' ').length >= 8) {
     return `${clean}.`;
@@ -82,20 +86,20 @@ export function buildNarrationForPrompt(prompt: string, theme: string): string {
 }
 
 export function buildCaptionsForPrompt(prompt: string, duration = 5.0): Array<[number, number, string]> {
-  const clean = prompt.trim().replace(/\s+/g, ' ');
+  const clean = prompt
+    .replace(/\bScene\s*\d+\s*:\s*/gi, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
   if (!clean) return [];
   const words = clean.split(' ').filter(Boolean);
-  const totalSecs = Math.max(1, Math.round(duration));
-  const targetChunks = Math.min(totalSecs, Math.max(2, Math.ceil(words.length / 3)));
-  const chunkSize = Math.max(1, Math.ceil(words.length / targetChunks));
   const chunks: string[] = [];
-  for (let i = 0; i < words.length; i += chunkSize) {
-    chunks.push(words.slice(i, i + chunkSize).join(' '));
+  for (let i = 0; i < words.length; i += 4) {
+    chunks.push(words.slice(i, i + 4).join(' '));
   }
-  const step = (duration - 0.2) / Math.max(1, chunks.length);
+  const step = Math.max(0.4, (duration - 0.2) / Math.max(1, chunks.length));
   return chunks.map((txt, idx) => [
     Number((0.1 + idx * step).toFixed(2)),
-    Number((0.1 + (idx + 1) * step).toFixed(2)),
+    Number(Math.min(duration, 0.1 + (idx + 1) * step).toFixed(2)),
     txt,
   ]);
 }
@@ -156,9 +160,11 @@ export function buildTimeline(
   theme: string,
   captions: Array<[number, number, string]>,
   voiceText: string,
-  duration = 5.0
+  duration = 5.0,
+  promptText = ''
 ): TimelineBeat[] {
-  const stages = THEME_SCENE_STAGES[theme] || THEME_SCENE_STAGES.abstract;
+  const sceneMatches = [...promptText.matchAll(/Scene\s*\d+\s*:\s*([^\n]+)/gi)].map((m) => m[1].trim());
+  const stages = sceneMatches.length >= 2 ? sceneMatches : THEME_SCENE_STAGES[theme] || THEME_SCENE_STAGES.abstract;
   const totalSecs = Math.max(1, Math.round(duration));
   const result: TimelineBeat[] = [];
 
@@ -189,7 +195,7 @@ export function generateProceduralScene(prompt: string, durationSec = 5.0): Cust
   const duration = Math.min(60, Math.max(3, Number(durationSec) || 5.0));
   const voiceText = buildNarrationForPrompt(prompt, theme);
   const captions = buildCaptionsForPrompt(voiceText, duration);
-  const timeline = buildTimeline(theme, captions, voiceText, duration);
+  const timeline = buildTimeline(theme, captions, voiceText, duration, prompt);
 
   const spec: Record<string, unknown> = {
     title: beat1 || prompt.slice(0, 32),

@@ -70,20 +70,37 @@ async function callGeminiCustomScene(
   modelId: string,
   targetDuration: number
 ): Promise<{ spec: Record<string, unknown>; html: string; timeline: TimelineBeat[] } | null> {
-  const systemInstruction = `You are an expert motion graphics engineer creating a 1080x1920 vertical HTML5 Canvas + GSAP animation for the user's prompt.
-Create a UNIQUE, visually rich animated scene specifically depicting what the user asked for (characters, objects, environment, motion, lighting, and kinetic typography). Do NOT make a generic template.
+  const totalSecs = Math.max(1, Math.round(targetDuration));
+  const systemInstruction = `You are an expert motion graphics director & HTML5 Canvas/GSAP engineer creating a 1080x1920 vertical video for the user's prompt.
+You MUST follow these pre-defined quality standards for SCENE, VOICE, and CAPTION:
 
-Strict technical requirements for the HTML:
-1. Must include <div id="root" data-composition-id="main" data-start="0" data-duration="__DURATION__" data-fps="30" data-width="1080" data-height="1920">
-2. Must load <script src="vendor/gsap.min.js"></script>
+=== 1. PRE-DEFINED SCENE QUALITY RULES ===
+- If the prompt has multiple scenes (e.g. "Scene 1: ... Scene 2: ... Scene 3: ... Scene 4: ..."), split the ${targetDuration}s duration cleanly across EVERY scene using dedicated drawScene1/drawScene2/... functions with smooth crossfade/wipe transitions.
+- Every scene MUST have multi-layered depth: rich gradient sky/backdrop, parallax midground (hills, village, skyline, trees, nebulae), expressive animated foreground characters/subjects (eyes, limbs, motion), ambient particles (birds, fireflies, dust, stars, sparkles), and radial lighting/glow.
+- Never render static frames or plain solid backgrounds — keep subtle camera/wind/particle motion alive in every second.
+
+=== 2. PRE-DEFINED VOICEOVER ("voiceText") RULES ===
+- Write a warm, natural, story-driven spoken narration (~${Math.round(targetDuration * 2.2)} words total for ${targetDuration}s) that flows smoothly across all scenes.
+- NEVER say "Scene 1" or "Scene 2" out loud. Use natural commas and periods so TTS pacing sounds human.
+
+=== 3. PRE-DEFINED CAPTION & TIMELINE RULES ===
+- "timeline" MUST contain exactly ${totalSecs} entries, one per second ("0s – 1s", "1s – 2s", ..., "${totalSecs - 1}s – ${totalSecs}s").
+- Every second's "caption" MUST be a short 2–5 word phrase taken directly in order from "voiceText", and "audio" MUST match that exact spoken phrase so voice and on-screen caption stay 100% synced.
+- Every second's "scene" MUST describe the concrete visual action happening at that exact second.
+
+=== 4. STRICT HTML5 + GSAP CONTRACT ===
+1. Include <div id="root" data-composition-id="main" data-start="0" data-duration="__DURATION__" data-fps="30" data-width="1080" data-height="1920">
+2. Load <script src="vendor/gsap.min.js"></script>
 3. Available local fonts in fonts/: poppins-latin-400-normal.woff2, poppins-latin-700-normal.woff2
-4. Read const SPEC = __SPEC__; and const DUR = Number(document.getElementById('root').dataset.duration) || 5.0;
-5. Create const tl = gsap.timeline({ paused: true });
+4. Read const SPEC = __SPEC__; and const DUR = Number(document.getElementById('root').dataset.duration) || ${targetDuration};
+5. Draw everything onto <canvas id="c" width="1080" height="1920"></canvas> (including visuals, characters, and captions).
+6. For captions on canvas: check if (SPEC.showCaptions !== false && Array.isArray(SPEC.timeline)) and draw SPEC.timeline[Math.min(SPEC.timeline.length - 1, Math.floor(t))].caption inside a crisp dark pill at y=1350 (inside Instagram safe area).
+7. Create const tl = gsap.timeline({ paused: true });
    Drive all canvas drawing deterministically from tl: tl.to(state, { t: DUR, duration: DUR, ease: 'none', onUpdate: () => draw(state.t) }, 0);
    Also set tl.set({}, {}, DUR);
-6. Register window.__timelines = window.__timelines || {}; window.__timelines['main'] = tl;
-7. Do NOT auto-play on load. In browser preview (!navigator.webdriver), pause at a preview frame (tl.pause(Math.min(0.9, DUR * 0.2))) and listen for window.addEventListener('message', (e) => { if (e.data === 'play') tl.restart(); else if (e.data === 'pause') tl.pause(); });
-8. Keep text inside the safe area (top >= 220px, bottom <= 1500px, left/right >= 80px).
+8. Register window.__timelines = window.__timelines || {}; window.__timelines['main'] = tl;
+9. Do NOT auto-play on load. In browser preview (!navigator.webdriver), pause at a preview frame (tl.pause(Math.min(0.9, DUR * 0.2))) and listen for window.addEventListener('message', (e) => { if (e.data === 'play') tl.restart(); else if (e.data === 'pause') tl.pause(); });
+10. Keep all text inside the Instagram safe area (top >= 220px, bottom <= 1500px, left/right >= 80px).
 
 Return ONLY valid JSON:
 {
@@ -91,9 +108,9 @@ Return ONLY valid JSON:
   "subtitle": "short supporting line",
   "duration": ${targetDuration},
   "accent": "#rrggbb",
-  "voiceText": "natural engaging spoken narration for ${targetDuration} seconds (~${Math.round(targetDuration * 2.2)} words)",
+  "voiceText": "natural engaging spoken narration covering all scenes for ${targetDuration} seconds (~${Math.round(targetDuration * 2.2)} words)",
   "timeline": [
-    { "range": "0s – 1s", "scene": "exact visual action in this second", "audio": "spoken phrase in this second", "caption": "2-4 word caption" }
+    { "range": "0s – 1s", "scene": "exact visual action in this second", "audio": "exact spoken phrase in this second", "caption": "2-5 word caption from voiceText" }
   ],
   "html": "<!doctype html>..."
 }`;
@@ -113,7 +130,14 @@ Return ONLY valid JSON:
   );
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 240)}`);
+    let cleanMsg = errText.slice(0, 240);
+    try {
+      const parsedErr = JSON.parse(errText);
+      if (parsedErr?.error?.message) cleanMsg = parsedErr.error.message;
+    } catch {
+      // keep raw slice
+    }
+    throw new Error(`Gemini API (${res.status}): ${cleanMsg}`);
   }
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -125,15 +149,19 @@ Return ONLY valid JSON:
 
   const dur = targetDuration;
   const detectedTheme = detectTheme(prompt).theme;
-  const voiceText =
+  const rawVoice =
     typeof parsed.voiceText === 'string' && parsed.voiceText.trim()
       ? parsed.voiceText.trim()
       : buildNarrationForPrompt(prompt, detectedTheme);
-  const captions = buildCaptionsForPrompt(voiceText, dur);
-  const timeline =
+  const voiceText = rawVoice.replace(/\bScene\s*\d+\s*:\s*/gi, ' ').replace(/\s+/g, ' ').trim();
+  const fallbackCaps = buildCaptionsForPrompt(voiceText, dur);
+  const timeline: TimelineBeat[] =
     Array.isArray(parsed.timeline) && parsed.timeline.length > 0
       ? parsed.timeline.map((b: TimelineBeat, idx: number) => {
-          const cap = captions[Math.min(captions.length - 1, idx)]?.[2] || b.caption || '';
+          const cleanCap = String(b.caption || '')
+            .replace(/\bScene\s*\d+\s*:\s*/gi, '')
+            .trim();
+          const cap = cleanCap || fallbackCaps[Math.min(fallbackCaps.length - 1, idx)]?.[2] || '';
           return {
             range: b.range || `${idx}s – ${Math.min(dur, idx + 1)}s`,
             scene: b.scene || '',
@@ -141,7 +169,8 @@ Return ONLY valid JSON:
             caption: cap,
           };
         })
-      : buildTimeline(detectedTheme, captions, voiceText, dur);
+      : buildTimeline(detectedTheme, fallbackCaps, voiceText, dur, prompt);
+  const captions = timeline.map((b, idx) => [idx, Math.min(dur, idx + 1), b.caption] as [number, number, string]);
 
   return {
     spec: {
