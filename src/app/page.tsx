@@ -70,6 +70,7 @@ export default function StudioPage() {
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [videoDuration, setVideoDuration] = useState<number>(5);
   const [durationMenuOpen, setDurationMenuOpen] = useState(false);
+  const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
 
   const [generating, setGenerating] = useState(false);
@@ -97,6 +98,7 @@ export default function StudioPage() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const modelMenuRef = useRef<HTMLDivElement | null>(null);
   const durationMenuRef = useRef<HTMLDivElement | null>(null);
+  const voiceMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -105,6 +107,9 @@ export default function StudioPage() {
       }
       if (durationMenuRef.current && !durationMenuRef.current.contains(e.target as Node)) {
         setDurationMenuOpen(false);
+      }
+      if (voiceMenuRef.current && !voiceMenuRef.current.contains(e.target as Node)) {
+        setVoiceMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', onDocClick);
@@ -512,11 +517,10 @@ export default function StudioPage() {
       <header className="sticky top-0 z-20 border-b-2 border-zinc-900 bg-[#FFFDF7]/95 backdrop-blur">
         <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center">
-            <Link href="/" className="inline-flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-zinc-950">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-
-              Animation<span className="text-amber-500">Video</span>
-
+            <Link href="/" className="inline-flex items-center text-2xl font-extrabold tracking-tight text-zinc-950">
+              <span>
+                Animation<span className="text-amber-500">Video</span>
+              </span>
             </Link>
           </div>
 
@@ -732,7 +736,19 @@ export default function StudioPage() {
                   Generated Breakdown (Second-by-Second)
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-zinc-500">{timeline.length} beats</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !showCaptions;
+                      setShowCaptions(next);
+                      refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
+                    }}
+                    className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition ${
+                      showCaptions ? 'bg-emerald-200 text-zinc-950' : 'bg-zinc-200 text-zinc-700'
+                    }`}
+                  >
+                    Captions: {showCaptions ? 'ON' : 'OFF'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setBreakdownCollapsed((v) => !v)}
@@ -751,30 +767,123 @@ export default function StudioPage() {
                 </div>
               </div>
               {!breakdownCollapsed && (
-                <div className="mt-3 space-y-2.5">
-                  {timeline.map((beat, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] p-3 font-mono text-xs"
-                    >
-                      <div className="mb-2 inline-block rounded border border-zinc-900 bg-amber-300 px-2 py-0.5 text-[11px] font-bold text-zinc-950">
-                        {beat.range}
-                      </div>
-                      <div className="space-y-1 text-zinc-800">
-                        <p>
-                          <strong className="text-zinc-950">scene →</strong> {beat.scene}
-                        </p>
-                        <p>
-                          <strong className="text-zinc-950">audio →</strong>{' '}
-                          {voice === 'none' ? 'Background synth / silent' : `${voice.split('-').pop()} · ${beat.audio}`}
-                        </p>
-                        <p>
-                          <strong className="text-zinc-950">caption →</strong>{' '}
-                          {showCaptions ? beat.caption : 'Captions OFF'}
-                        </p>
+                <div className="mt-3 space-y-3">
+                  {/* Human Voiceover Selector & Script */}
+                  <div className="rounded-lg border-2 border-zinc-900 bg-amber-50 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-zinc-950">
+                        <Mic className="h-3.5 w-3.5 text-amber-600" />
+                        Human Voiceover
+                      </span>
+
+                      <div ref={voiceMenuRef} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setVoiceMenuOpen((v) => !v)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border-2 border-zinc-900 bg-white px-2.5 font-mono text-xs font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100"
+                        >
+                          <span>
+                            {
+                              [
+                                { id: 'en-US-GuyNeural', label: 'Guy (US)' },
+                                { id: 'en-US-JennyNeural', label: 'Jenny (US)' },
+                                { id: 'en-IN-PrabhatNeural', label: 'Prabhat (IN)' },
+                                { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)' },
+                                { id: 'none', label: 'No Voice' },
+                              ].find((v) => v.id === voice)?.label || 'Guy (US)'
+                            }
+                          </span>
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform ${voiceMenuOpen ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+
+                        {voiceMenuOpen && (
+                          <div className="absolute right-0 top-full z-30 mt-1.5 w-44 rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B]">
+                            {[
+                              { id: 'en-US-GuyNeural', label: 'Guy (US)' },
+                              { id: 'en-US-JennyNeural', label: 'Jenny (US)' },
+                              { id: 'en-IN-PrabhatNeural', label: 'Prabhat (IN)' },
+                              { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)' },
+                              { id: 'none', label: 'No Voice' },
+                            ].map((v) => {
+                              const active = v.id === voice;
+                              return (
+                                <button
+                                  key={v.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setVoice(v.id);
+                                    setVoiceMenuOpen(false);
+                                    refreshPreview(activeSkillId, spec, customHtml, audioPreset, v.id, showCaptions, voiceText);
+                                  }}
+                                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-xs font-bold transition ${
+                                    active
+                                      ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
+                                      : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
+                                  }`}
+                                >
+                                  <span>{v.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     </div>
-                  ))}
+                  </div>
+
+                  {/* Second-by-Second Beats */}
+                  <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
+                    {timeline.map((beat, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] p-3 font-mono text-xs"
+                      >
+                        <div className="mb-2.5 flex items-center justify-between">
+                          <span className="inline-block rounded border border-zinc-900 bg-amber-300 px-2 py-0.5 text-[11px] font-bold text-zinc-950">
+                            {beat.range}
+                          </span>
+                          <span className="text-[10px] font-bold uppercase text-zinc-500">Beat {idx + 1}</span>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-start gap-2">
+                            <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-amber-100 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
+                              Scene
+                            </span>
+                            <span className="text-zinc-800">{beat.scene}</span>
+                          </div>
+
+                          <div className="flex items-start gap-2">
+                            <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-emerald-200 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
+                              Voice
+                            </span>
+                            <span className="text-zinc-800">
+                              {voice === 'none'
+                                ? 'Background synth only (Voice OFF)'
+                                : `${voice.replace('en-US-', '').replace('en-IN-', '')} · ${beat.audio}`}
+                            </span>
+                          </div>
+
+                          <div className="flex items-start gap-2">
+                            <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-sky-200 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
+                              Caption
+                            </span>
+                            <span
+                              className={`rounded px-2 py-0.5 ${
+                                showCaptions
+                                  ? 'border border-zinc-900 bg-zinc-950 font-bold text-amber-300'
+                                  : 'text-zinc-500 line-through'
+                              }`}
+                            >
+                              {beat.caption}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -786,61 +895,6 @@ export default function StudioPage() {
               {errorMsg}
             </div>
           )}
-
-          {/* Voiceover & Captions */}
-          <div className={BRUTAL_CARD}>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 text-sm font-bold text-zinc-950">
-                <Mic className="h-4 w-4 text-amber-600" />
-                Human Voiceover &amp; Captions
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !showCaptions;
-                  setShowCaptions(next);
-                  refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
-                }}
-                className={`rounded-md border-2 border-zinc-900 px-2.5 py-1 font-mono text-[11px] font-bold transition ${showCaptions ? 'bg-amber-300 text-zinc-950' : 'bg-white text-zinc-600'
-                  }`}
-              >
-                Captions: {showCaptions ? 'ON' : 'OFF'}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-              {[
-                { id: 'en-US-GuyNeural', label: 'Guy (US)' },
-                { id: 'en-US-JennyNeural', label: 'Jenny (US)' },
-                { id: 'en-IN-PrabhatNeural', label: 'Prabhat (IN)' },
-                { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)' },
-                { id: 'none', label: 'No Voice' },
-              ].map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => {
-                    setVoice(v.id);
-                    refreshPreview(activeSkillId, spec, customHtml, audioPreset, v.id, showCaptions, voiceText);
-                  }}
-                  className={`rounded-lg border-2 border-zinc-900 px-2 py-1.5 font-mono text-[11px] font-bold transition ${voice === v.id
-                    ? 'bg-amber-300 text-zinc-950 shadow-[2px_2px_0px_0px_#18181B]'
-                    : 'bg-[#FFFDF7] text-zinc-700 hover:bg-amber-100'
-                    }`}
-                >
-                  {v.label}
-                </button>
-              ))}
-            </div>
-            {voice !== 'none' && (
-              <input
-                type="text"
-                value={voiceText}
-                onChange={(e) => setVoiceText(e.target.value)}
-                placeholder="Narration script for voiceover..."
-                className="mt-3 w-full rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-3 py-2 font-mono text-xs text-zinc-950 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-            )}
-          </div>
 
           {/* Optional Custom Scene HTML Code Editor */}
           {activeSkillId === 'custom' && customHtml && (

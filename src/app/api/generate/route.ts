@@ -115,7 +115,7 @@ Return ONLY valid JSON:
   const dur = targetDuration;
   const captions = buildCaptionsForPrompt(prompt, dur);
   const voiceText = prompt.trim().slice(0, 180);
-  const timeline = Array.isArray(parsed.timeline) ? parsed.timeline : buildTimeline('abstract', captions, voiceText);
+  const timeline = Array.isArray(parsed.timeline) ? parsed.timeline : buildTimeline('abstract', captions, voiceText, dur);
 
   return {
     spec: {

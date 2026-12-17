@@ -9,11 +9,10 @@ export default function OverlayPage() {
       <header className="sticky top-0 z-20 border-b-2 border-zinc-900 bg-[#FFFDF7]/95 backdrop-blur">
         <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center">
-            <Link href="/" className="inline-flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-zinc-950">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-
-              Animation<span className="text-amber-500">Video</span>
-
+            <Link href="/" className="inline-flex items-center text-2xl font-extrabold tracking-tight text-zinc-950">
+              <span>
+                Animation<span className="text-amber-500">Video</span>
+              </span>
             </Link>
           </div>
 

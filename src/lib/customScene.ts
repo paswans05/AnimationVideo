@@ -128,25 +128,28 @@ const THEME_SCENE_BEATS: Record<string, [string, string, string, string]> = {
 export function buildTimeline(
   theme: string,
   captions: Array<[number, number, string]>,
-  voiceText: string
+  voiceText: string,
+  duration = 5.0
 ): TimelineBeat[] {
   const beats = THEME_SCENE_BEATS[theme] || THEME_SCENE_BEATS.abstract;
-  if (captions.length === 0) {
-    return [
-      {
-        range: '0.0s – 5.0s',
-        scene: beats[0],
-        audio: voiceText || 'Synced audio soundtrack',
-        caption: '—',
-      },
-    ];
+  const totalSecs = Math.max(1, Math.round(duration));
+  const result: TimelineBeat[] = [];
+
+  for (let s = 0; s < totalSecs; s++) {
+    const start = s;
+    const end = Math.min(duration, s + 1);
+    const mid = (start + end) / 2;
+    const matchedCap = captions.find(([cs, ce]) => mid >= cs && mid <= ce)?.[2] || captions[s % Math.max(1, captions.length)]?.[2] || '—';
+    const beatIdx = Math.min(beats.length - 1, Math.floor((s / totalSecs) * beats.length));
+
+    result.push({
+      range: `${start}s – ${end}s`,
+      scene: beats[beatIdx],
+      audio: s === 0 && voiceText ? `Voiceover: "${voiceText}"` : `Narrating "${matchedCap}" + synth`,
+      caption: matchedCap,
+    });
   }
-  return captions.map(([start, end, cap], idx) => ({
-    range: `${start.toFixed(1)}s – ${end.toFixed(1)}s`,
-    scene: beats[idx % beats.length],
-    audio: idx === 0 && voiceText ? `Voiceover: "${voiceText}" + soft synth bed` : `Narrating "${cap}" + synth pulse`,
-    caption: cap,
-  }));
+  return result;
 }
 
 export function generateProceduralScene(prompt: string, durationSec = 5.0): CustomSceneResult {
@@ -156,7 +159,7 @@ export function generateProceduralScene(prompt: string, durationSec = 5.0): Cust
   const duration = Math.min(60, Math.max(3, Number(durationSec) || 5.0));
   const captions = buildCaptionsForPrompt(prompt, duration);
   const voiceText = prompt.trim().slice(0, 180);
-  const timeline = buildTimeline(theme, captions, voiceText);
+  const timeline = buildTimeline(theme, captions, voiceText, duration);
 
   const spec: Record<string, unknown> = {
     title: beat1 || prompt.slice(0, 32),
