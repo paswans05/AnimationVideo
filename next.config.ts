@@ -5,8 +5,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   outputFileTracingIncludes: {
-    '/api/preview': ['./kit/fonts/**/*', './kit/vendor/**/*', './scripts/**/*'],
-    '/api/preview-file/[...path]': ['./kit/fonts/**/*', './kit/vendor/**/*'],
+    '/api/preview': ['./kit/fonts/**/*', './kit/vendor/**/*', './node_modules/gsap/dist/**/*', './scripts/**/*'],
+    '/api/preview-file/[...path]': ['./kit/fonts/**/*', './kit/vendor/**/*', './node_modules/gsap/dist/**/*'],
   },
   turbopack: {
     rules: {

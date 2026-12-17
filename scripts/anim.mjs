@@ -42,16 +42,24 @@ function linkOrCopy(src, dst) {
   }
 }
 
+function resolveGsapPath() {
+  const candidates = [
+    path.join(KIT_DIR, 'vendor', 'gsap.min.js'),
+    path.join(REPO_ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js'),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
+
 export function checkSetup(three) {
   const missing = [];
-  if (!fs.existsSync(path.join(KIT_DIR, 'vendor', 'gsap.min.js'))) {
+  if (!resolveGsapPath()) {
     missing.push('GSAP');
   }
   if (three && !fs.existsSync(path.join(KIT_DIR, 'node_modules', 'three', 'build', 'three.module.js'))) {
     missing.push('three.js');
   }
   if (missing.length > 0) {
-    throw new Error(`${missing.join(' and ')} not found: run bash "${KIT_DIR}/setup.sh" once`);
+    throw new Error(`${missing.join(' and ')} not found: run npm install or bash "${KIT_DIR}/setup.sh" once`);
   }
 }
 
@@ -110,7 +118,10 @@ export function prepare(templatePath, spec, dur, workDir, three = false) {
     }
   }
 
-  linkOrCopy(path.join(KIT_DIR, 'vendor', 'gsap.min.js'), path.join(workDir, 'vendor', 'gsap.min.js'));
+  const gsapSrc = resolveGsapPath();
+  if (gsapSrc) {
+    linkOrCopy(gsapSrc, path.join(workDir, 'vendor', 'gsap.min.js'));
+  }
 
   if (three) {
     const t = path.join(KIT_DIR, 'node_modules', 'three');
