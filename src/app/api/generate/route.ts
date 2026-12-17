@@ -21,6 +21,20 @@ interface GenerateBody {
   duration?: number;
 }
 
+function formatShortGeminiError(status: number, errText: string): string {
+  if (status === 429) return 'Quota exceeded (429). Try another model.';
+  if (status === 503) return 'Model busy (503). Retry or switch model.';
+  if (status === 404) return 'Model unavailable (404). Pick another model.';
+  if (status === 401 || status === 403) return 'Invalid Gemini API key.';
+  try {
+    const parsedErr = JSON.parse(errText);
+    const msg = String(parsedErr?.error?.message || '').split('.')[0].trim();
+    if (msg) return `Gemini (${status}): ${msg.slice(0, 80)}`;
+  } catch {
+    // ignore
+  }
+  return `Gemini error (${status}).`;
+}
 function sanitizeModelId(model?: string): string {
   const m = (model || '').trim().replace(/^models\//, '');
   return /^gemini-[a-zA-Z0-9._-]+$/.test(m) ? m : 'gemini-2.5-flash';
@@ -52,7 +66,10 @@ Return ONLY valid JSON: { "spec": { ... } }`;
       }),
     }
   );
-  if (!res.ok) throw new Error(`Gemini API error (${res.status})`);
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(formatShortGeminiError(res.status, errText));
+  }
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!rawText) return null;
@@ -130,14 +147,7 @@ Return ONLY valid JSON:
   );
   if (!res.ok) {
     const errText = await res.text();
-    let cleanMsg = errText.slice(0, 240);
-    try {
-      const parsedErr = JSON.parse(errText);
-      if (parsedErr?.error?.message) cleanMsg = parsedErr.error.message;
-    } catch {
-      // keep raw slice
-    }
-    throw new Error(`Gemini API (${res.status}): ${cleanMsg}`);
+    throw new Error(formatShortGeminiError(res.status, errText));
   }
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
