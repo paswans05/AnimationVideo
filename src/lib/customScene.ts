@@ -91,11 +91,6 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="__DURATION__" data-fps="30" data-width="1080" data-height="1920">
   <canvas id="c" width="1080" height="1920"></canvas>
-  <div class="hud">
-    <div class="pill" id="pill">${theme.toUpperCase()}</div>
-    <div class="title" id="title"></div>
-    <div class="sub" id="sub"></div>
-  </div>
 </div>
 <script src="vendor/gsap.min.js"></script>
 <script>
@@ -105,9 +100,6 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
   const DUR = Number(document.getElementById('root').dataset.duration) || 5.0;
   const ctx = document.getElementById('c').getContext('2d');
   const W = 1080, H = 1920, TAU = Math.PI * 2;
-
-  document.getElementById('title').textContent = SPEC.title || '';
-  document.getElementById('sub').textContent = SPEC.subtitle || '';
 
   let s = SPEC.seed || 42;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -451,19 +443,59 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
     }
   }
 
+  function drawHud(t) {
+    const easeOut = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+    const pillP = easeOut((t - 0.1) / 0.45);
+    const titleP = easeOut((t - 0.25) / 0.6);
+    const subP = easeOut((t - 0.5) / 0.6);
+
+    ctx.save();
+    // Pill badge
+    const pillText = '${theme.toUpperCase()}';
+    ctx.font = '700 24px Poppins, sans-serif';
+    const pw = ctx.measureText(pillText).width + 44;
+    const px = 96, py = 240 + (1 - pillP) * 28;
+    ctx.globalAlpha = pillP;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pw, 48, 24);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '${accent}';
+    ctx.fillText(pillText, px + 22, py + 32);
+
+    // Title
+    const titleText = String(SPEC.title || '');
+    ctx.globalAlpha = titleP;
+    ctx.font = '700 72px Poppins, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = 28;
+    ctx.fillText(titleText, 96, 368 + (1 - titleP) * 36, W - 192);
+
+    // Subtitle
+    const subText = String(SPEC.subtitle || '');
+    if (subText) {
+      ctx.globalAlpha = subP * 0.82;
+      ctx.font = '400 36px Poppins, sans-serif';
+      ctx.fillText(subText, 96, 434 + (1 - subP) * 28, W - 192);
+    }
+    ctx.restore();
+  }
+
   function draw(t) {
     const p = Math.max(0, Math.min(1, t / DUR));
     drawBackground(t);
     drawThemeScene(t, p);
+    drawHud(t);
   }
 
   const tl = gsap.timeline({ paused: true });
   const state = { t: 0 };
   draw(0);
 
-  tl.from('#pill', { y: 30, opacity: 0, duration: 0.45, ease: 'power3.out' }, 0.1);
-  tl.from('#title', { y: 40, opacity: 0, duration: 0.6, ease: 'power3.out' }, 0.25);
-  tl.from('#sub', { y: 30, opacity: 0, duration: 0.6, ease: 'power3.out' }, 0.5);
   tl.to(state, { t: DUR, duration: DUR, ease: 'none', onUpdate: () => draw(state.t) }, 0);
   tl.set({}, {}, DUR);
 

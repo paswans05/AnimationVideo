@@ -122,7 +122,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Prompt is required' }, { status: 400 });
     }
 
-    const apiKey = (body.apiKey || process.env.GEMINI_API_KEY || '').trim();
+    const cookieKey = req.cookies.get('animationvideo_gemini_key')?.value || '';
+    const apiKey = (body.apiKey || cookieKey || process.env.GEMINI_API_KEY || '').trim();
     const isCustomMode = !body.skillId || body.skillId === 'auto' || body.skillId === 'custom';
 
     if (isCustomMode) {

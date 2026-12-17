@@ -52,7 +52,7 @@ export default function StudioPage() {
   const [customHtml, setCustomHtml] = useState<string | null>(null);
   const [showHtmlEditor, setShowHtmlEditor] = useState(false);
 
-  const [apiKey, setApiKey] = useState('');
+  const [hasGeminiKey, setHasGeminiKey] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
 
   const [generating, setGenerating] = useState(false);
@@ -69,15 +69,33 @@ export default function StudioPage() {
   const [stageTab, setStageTab] = useState<StageTab>('preview');
   const [activeJob, setActiveJob] = useState<RenderJob | null>(null);
   const [recentJobs, setRecentJobs] = useState<RenderJob[]>([]);
+  const [serverRender, setServerRender] = useState<boolean>(true);
+  const [githubStars, setGithubStars] = useState<number | null>(null);
 
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
-    const savedKey = localStorage.getItem('animationvideo_gemini_key') || '';
-    if (savedKey) setApiKey(savedKey);
     fetchJobs();
+    fetch('/api/key')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.hasKey === 'boolean') setHasGeminiKey(d.hasKey);
+      })
+      .catch(() => {});
+    fetch('/api/capabilities')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.serverRender === 'boolean') setServerRender(d.serverRender);
+      })
+      .catch(() => {});
+    fetch('https://api.github.com/repos/paswans05/AnimationVideo')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.stargazers_count === 'number') setGithubStars(d.stargazers_count);
+      })
+      .catch(() => {});
   }, []);
 
   const fetchJobs = async () => {
@@ -125,7 +143,7 @@ export default function StudioPage() {
   );
 
   const generateFromPrompt = useCallback(
-    async (promptText: string, skillChoice: string, keyOverride?: string) => {
+    async (promptText: string, skillChoice: string) => {
       if (!promptText.trim()) return;
       setGenerating(true);
       setErrorMsg(null);
@@ -136,7 +154,6 @@ export default function StudioPage() {
           body: JSON.stringify({
             prompt: promptText,
             skillId: skillChoice,
-            apiKey: (keyOverride ?? apiKey).trim() || undefined,
           }),
         });
         const data = await res.json();
@@ -164,14 +181,117 @@ export default function StudioPage() {
         setGenerating(false);
       }
     },
-    [apiKey, refreshPreview]
+    [refreshPreview]
   );
 
   useEffect(() => {
-    const savedKey = localStorage.getItem('animationvideo_gemini_key') || '';
-    generateFromPrompt(CUSTOM_SKILL_META.examplePrompt, 'custom', savedKey);
+    generateFromPrompt(CUSTOM_SKILL_META.examplePrompt, 'custom');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleBrowserExport = async (renderSkillId: string, renderSpec: Record<string, unknown>) => {
+    const doc = iframeRef.current?.contentDocument;
+    const win = iframeRef.current?.contentWindow;
+    const canvas = doc?.querySelector('canvas') as HTMLCanvasElement | null;
+    if (!canvas || !win || typeof canvas.captureStream !== 'function') {
+      setErrorMsg('Browser video export requires a Canvas preview. Please update preview first.');
+      return;
+    }
+
+    const durSec = Number(renderSpec.duration || 5.0);
+    const jobId = `cloud_${Date.now()}`;
+    setActiveJob({
+      id: jobId,
+      skillId: renderSkillId,
+      prompt,
+      status: 'running',
+      createdAt: new Date().toISOString(),
+      logs: `Recording ${durSec.toFixed(1)}s 1080x1920 video in browser...\n`,
+      spec: renderSpec,
+    });
+
+    try {
+      const videoStream = canvas.captureStream(30);
+      let audioCtx: AudioContext | null = null;
+      let audioSource: AudioBufferSourceNode | null = null;
+      const tracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
+
+      if (previewAudioUrl && !muted) {
+        try {
+          const resp = await fetch(previewAudioUrl);
+          const arr = await resp.arrayBuffer();
+          audioCtx = new AudioContext();
+          const decoded = await audioCtx.decodeAudioData(arr);
+          const dest = audioCtx.createMediaStreamDestination();
+          audioSource = audioCtx.createBufferSource();
+          audioSource.buffer = decoded;
+          audioSource.connect(dest);
+          tracks.push(...dest.stream.getAudioTracks());
+        } catch {
+          // continue video-only if audio decode fails
+        }
+      }
+
+      const combined = new MediaStream(tracks);
+      const mimeType =
+        ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((m) =>
+          MediaRecorder.isTypeSupported(m)
+        ) || '';
+
+      const chunks: BlobPart[] = [];
+      const recorder = mimeType ? new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 6_000_000 }) : new MediaRecorder(combined);
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      const finished = new Promise<Blob>((resolve) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType || 'video/webm' }));
+      });
+
+      recorder.start();
+      win.postMessage('play', '*');
+      if (audioSource) audioSource.start(0);
+
+      await new Promise((r) => setTimeout(r, (durSec + 0.15) * 1000));
+      recorder.stop();
+      if (audioSource) {
+        try {
+          audioSource.stop();
+        } catch {
+          // ignore
+        }
+      }
+      if (audioCtx) {
+        await audioCtx.close().catch(() => {});
+      }
+
+      const blob = await finished;
+      const blobUrl = URL.createObjectURL(blob);
+      setActiveJob((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'done',
+              finishedAt: new Date().toISOString(),
+              videoUrl: blobUrl,
+              logs: `${prev.logs}Done! Exported ${(blob.size / (1024 * 1024)).toFixed(2)} MB (${blob.type || 'video/webm'}).`,
+            }
+          : null
+      );
+      setStageTab('video');
+    } catch (err) {
+      setActiveJob((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'error',
+              error: err instanceof Error ? err.message : 'Browser export failed',
+              logs: `${prev.logs}Error: ${err instanceof Error ? err.message : 'Export failed'}`,
+            }
+          : null
+      );
+    }
+  };
 
   const handleRenderMp4 = async () => {
     setErrorMsg(null);
@@ -186,6 +306,11 @@ export default function StudioPage() {
         renderSpec = generated.spec;
         renderHtml = generated.customHtml;
       }
+    }
+
+    if (!serverRender) {
+      await handleBrowserExport(renderSkillId, renderSpec);
+      return;
     }
 
     try {
@@ -239,9 +364,20 @@ export default function StudioPage() {
     };
   }, []);
 
-  const saveApiKey = (val: string) => {
-    setApiKey(val);
-    localStorage.setItem('animationvideo_gemini_key', val);
+  const saveApiKey = async (val: string) => {
+    try {
+      const res = await fetch('/api/key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: val }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setHasGeminiKey(Boolean(data.hasKey));
+      }
+    } catch {
+      // ignore
+    }
     setShowKeyModal(false);
   };
 
@@ -276,24 +412,36 @@ export default function StudioPage() {
       <header className="sticky top-0 z-20 border-b-2 border-zinc-900 bg-[#FFFDF7]/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.svg"
-              alt="AnimationVideo Logo"
-              className="h-10 w-10 rounded-xl border-2 border-zinc-900 shadow-[2px_2px_0px_0px_#18181B]"
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-zinc-950">AnimationVideo</h1>
-                <span className="rounded-md border border-zinc-900 bg-amber-300 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-zinc-950">
-                  Studio
-                </span>
-              </div>
-
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-extrabold tracking-tight text-zinc-950">
+                Animation<span className="text-amber-500">Video</span>
+              </h1>
+              <span className="rounded-md border border-zinc-900 bg-amber-300 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-zinc-950">
+                Studio
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
+            <a
+              href="https://github.com/paswans05/AnimationVideo"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-zinc-900 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+              </svg>
+              <span>GitHub</span>
+              <span className="text-amber-500">★</span>
+              <span>
+                {githubStars === null
+                  ? 'Star'
+                  : githubStars >= 1000
+                  ? `${(githubStars / 1000).toFixed(1)}k`
+                  : githubStars}
+              </span>
+            </a>
             {genMode && (
               <span className="hidden rounded-lg border-2 border-zinc-900 bg-amber-100 px-2.5 py-1 font-mono text-xs font-semibold text-zinc-900 sm:inline-flex">
                 {genMode === 'gemini' ? 'Gemini AI' : 'Procedural Engine'}
@@ -305,7 +453,7 @@ export default function StudioPage() {
               className={`${BRUTAL_BTN} bg-white px-3 py-1.5 text-xs text-zinc-950 hover:bg-amber-100`}
             >
               <KeyRound className="h-3.5 w-3.5 text-amber-600" />
-              {apiKey ? 'Gemini Key Set' : 'Set Gemini Key'}
+              {hasGeminiKey ? 'Gemini Key Set' : 'Set Gemini Key'}
             </button>
           </div>
         </div>
@@ -449,7 +597,11 @@ export default function StudioPage() {
               ) : (
                 <Film className="h-4 w-4" />
               )}
-              {activeJob?.status === 'running' ? 'Rendering MP4...' : 'Render MP4 Video'}
+              {activeJob?.status === 'running'
+                ? 'Rendering...'
+                : serverRender
+                ? 'Render MP4 Video'
+                : 'Export Video'}
             </button>
           </div>
         </section>
@@ -682,9 +834,9 @@ export default function StudioPage() {
             </p>
             <input
               type="password"
-              defaultValue={apiKey}
+              defaultValue=""
               id="gemini-key-input"
-              placeholder="AIza..."
+              placeholder={hasGeminiKey ? '•••••••••••••••• (saved in cookie)' : 'AIza...'}
               className="mb-4 w-full rounded-lg border-2 border-zinc-900 bg-white px-3 py-2 font-mono text-sm text-zinc-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
             />
             <div className="flex justify-end gap-2">
