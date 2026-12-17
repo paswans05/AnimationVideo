@@ -61,7 +61,7 @@ export default function StudioPage() {
   const [genMode, setGenMode] = useState<'gemini' | 'fallback' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewAudioUrl, setPreviewAudioUrl] = useState<string | null>(null);
   const [audioPreset, setAudioPreset] = useState<string>('auto');
   const [voice, setVoice] = useState<string>('en-US-GuyNeural');
@@ -147,7 +147,7 @@ export default function StudioPage() {
         if (!res.ok) {
           setErrorMsg(data.error || 'Preview failed');
         } else {
-          setPreviewUrl(data.previewUrl);
+          setPreviewHtml(data.previewHtml || null);
           setPreviewAudioUrl(data.audioUrl || null);
           setPreviewKey((k) => k + 1);
           setStageTab('preview');
@@ -693,7 +693,7 @@ export default function StudioPage() {
                 </button>
               </div>
 
-              {stageTab === 'preview' && previewUrl && (
+              {stageTab === 'preview' && previewHtml && (
                 <div className="flex items-center gap-1.5">
                   {previewAudioUrl && (
                     <button
@@ -748,11 +748,11 @@ export default function StudioPage() {
                       muted={muted}
                     />
                   )}
-                  {previewUrl ? (
+                  {previewHtml && !previewLoading ? (
                     <iframe
                       ref={iframeRef}
                       key={previewKey}
-                      src={previewUrl}
+                      srcDoc={previewHtml}
                       title="Live Animation Preview"
                       className="origin-top-left border-0"
                       style={{
@@ -762,8 +762,11 @@ export default function StudioPage() {
                       }}
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center font-mono text-xs text-zinc-400">
-                      Loading preview...
+                    <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#FFFDF7] p-6 text-center">
+                      <Loader2 className="h-7 w-7 animate-spin text-amber-500" />
+                      <p className="font-mono text-xs font-bold text-zinc-900">
+                        {previewLoading ? 'Building Live Preview...' : 'Enter a prompt & click Generate Scene'}
+                      </p>
                     </div>
                   )}
                 </div>

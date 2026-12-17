@@ -54,10 +54,29 @@ export async function POST(req: NextRequest) {
       } catch {
         // ignore non-json note lines
       }
+      let previewHtml = fs.readFileSync(path.join(workDir, 'index.html'), 'utf-8');
+      const gsapPath = path.join(workDir, 'vendor', 'gsap.min.js');
+      if (fs.existsSync(gsapPath)) {
+        const gsapCode = fs.readFileSync(gsapPath, 'utf-8').replace(/<\/script>/gi, '<\\/script>');
+        previewHtml = previewHtml.replace(
+          /<script\s+src=["']vendor\/gsap\.min\.js["']\s*><\/script>/i,
+          `<script>${gsapCode}</script>`
+        );
+      }
+
+      let audioDataUrl: string | null = null;
+      const audioPath = path.join(workDir, 'audio.wav');
+      if (meta.hasAudio && fs.existsSync(audioPath)) {
+        const wavBuf = fs.readFileSync(audioPath);
+        audioDataUrl = `data:audio/wav;base64,${wavBuf.toString('base64')}`;
+      }
+
+      fs.rmSync(previewRoot, { recursive: true, force: true });
+
       return NextResponse.json({
         previewId,
-        previewUrl: `/api/preview-file/${previewId}/work/index.html`,
-        audioUrl: meta.hasAudio ? `/api/preview-file/${previewId}/work/audio.wav` : null,
+        previewHtml,
+        audioUrl: audioDataUrl,
         ...meta,
       });
     } catch (err: unknown) {
