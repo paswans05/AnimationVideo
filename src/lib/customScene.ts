@@ -21,7 +21,7 @@ function hashString(str: string): number {
   return h >>> 0;
 }
 
-function detectTheme(prompt: string): {
+export function detectTheme(prompt: string): {
   theme: 'space' | 'cyberpunk' | 'nature' | 'ocean' | 'tech' | 'finance' | 'abstract';
   bg1: string;
   bg2: string;
@@ -63,64 +63,91 @@ function splitBeats(prompt: string): [string, string, string] {
   return [words.slice(0, 3).join(' '), words.slice(3, 7).join(' '), ''];
 }
 
+export function buildNarrationForPrompt(prompt: string, theme: string): string {
+  const clean = prompt.trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+  if (!clean) return 'Watch this custom animated scene come to life.';
+  if (clean.split(' ').length >= 8) {
+    return `${clean}.`;
+  }
+  const intros: Record<string, string> = {
+    space: `Journey beyond the horizon: ${clean}.`,
+    cyberpunk: `Step into the neon night: ${clean}.`,
+    ocean: `Feel the rhythm of the waves: ${clean}.`,
+    nature: `Witness the beauty of nature: ${clean}.`,
+    tech: `Inside the future of technology: ${clean}.`,
+    finance: `Watch the momentum build: ${clean}.`,
+    abstract: `Experience the motion: ${clean}.`,
+  };
+  return intros[theme] || `${clean}.`;
+}
+
 export function buildCaptionsForPrompt(prompt: string, duration = 5.0): Array<[number, number, string]> {
   const clean = prompt.trim().replace(/\s+/g, ' ');
   if (!clean) return [];
   const words = clean.split(' ').filter(Boolean);
+  const totalSecs = Math.max(1, Math.round(duration));
+  const targetChunks = Math.min(totalSecs, Math.max(2, Math.ceil(words.length / 3)));
+  const chunkSize = Math.max(1, Math.ceil(words.length / targetChunks));
   const chunks: string[] = [];
-  for (let i = 0; i < words.length; i += 4) {
-    chunks.push(words.slice(i, i + 4).join(' '));
+  for (let i = 0; i < words.length; i += chunkSize) {
+    chunks.push(words.slice(i, i + chunkSize).join(' '));
   }
-  const capped = chunks.slice(0, 4);
-  const step = (duration - 0.4) / Math.max(1, capped.length);
-  return capped.map((txt, idx) => [
-    Number((0.2 + idx * step).toFixed(2)),
-    Number((0.2 + (idx + 1) * step).toFixed(2)),
+  const step = (duration - 0.2) / Math.max(1, chunks.length);
+  return chunks.map((txt, idx) => [
+    Number((0.1 + idx * step).toFixed(2)),
+    Number((0.1 + (idx + 1) * step).toFixed(2)),
     txt,
   ]);
 }
 
-const THEME_SCENE_BEATS: Record<string, [string, string, string, string]> = {
+const THEME_SCENE_STAGES: Record<string, string[]> = {
   space: [
-    'Deep space nebulae, twinkling stars & Mars horizon glow fade in',
-    'Futuristic rocket ignites plasma engines with volumetric dust clouds',
-    'Rocket ascends rapidly leaving a bright golden plasma trail',
-    'Rocket enters orbit past distant spiral galaxy & headline lands',
+    'Deep cosmic nebulae & twinkling starfield fade in above Mars',
+    'Curved red Mars horizon glows as launchpad dust swirls',
+    'Futuristic rocket ignites golden plasma engines at lift-off',
+    'Rocket climbs rapidly leaving a fiery plasma trail behind',
+    'Rocket breaks atmosphere past a distant glowing spiral galaxy',
   ],
   cyberpunk: [
     'Synthwave sun disc rises behind neon-lit skyscraper skyline',
-    'Perspective neon grid illuminates with rain streaks',
-    'Multiple hover-cars race across highway leaving cyan/pink trails',
-    'Full cyberpunk cityscape pulses with title & caption payoff',
+    'Lit skyscraper windows & neon rain streaks shimmer',
+    'Perspective neon highway grid illuminates in pink & cyan',
+    'Speeding hover-cars race across the grid with light trails',
+    'Full cyberpunk metropolis pulses with glowing title',
   ],
   ocean: [
-    'Golden horizon sun & turquoise sky shimmer over calm water',
-    'Layered ocean waves roll in with glowing sea-foam crests',
+    'Golden horizon sun glows over calm turquoise waters',
+    'First ocean swell rolls in with crisp sea-foam crest',
+    'Layered translucent waves build rhythm across the frame',
     'Bioluminescent light particles drift upward from the sea',
-    'Smooth rhythmic waves settle beneath the headline',
+    'Serene ocean panorama settles beneath the final caption',
   ],
   nature: [
-    'Warm sunrise halo expands behind 4 atmospheric mountain ridges',
-    'Sun climbs higher casting golden light across peaks',
-    'Floating light particles drift upward through mountain air',
-    'Serene sunrise panorama holds with final caption',
+    'Warm sunrise halo expands behind distant mountain ridges',
+    'Golden sun climbs higher casting light across four peaks',
+    'Atmospheric mist & glowing particles drift through the air',
+    'Mountain silhouettes sharpen against the radiant sky',
+    'Peaceful sunrise vista holds with the closing caption',
   ],
   tech: [
-    'Glowing quantum core & 4 counter-rotating holographic rings appear',
-    'Neural network nodes connect with glowing cyan/purple edges',
-    'Data pulses & orbital rings accelerate in sync',
-    'Full interconnected quantum network stabilizes',
+    'Glowing quantum core & holographic rings initialize',
+    'Neural network nodes light up with cyan & purple accents',
+    'Connected data edges pulse across the quantum grid',
+    'Four counter-rotating rings accelerate around the core',
+    'Interconnected AI network stabilizes with final payoff',
   ],
   finance: [
-    'Dark emerald backdrop illuminates with rising gradient bars',
-    'Trendline climbs upward across sequential bar milestones',
-    'Final hero bar peaks with pulsing golden endpoint',
-    'Upward growth chart locks in with final payoff',
+    'Dark emerald backdrop illuminates with first rising bar',
+    'Sequential gradient bars climb steadily upward',
+    'Glowing golden trendline connects each growth milestone',
+    'Final hero bar surges past target with pulsing dot',
+    'Upward growth chart locks in with closing payoff',
   ],
   abstract: [
-    'Glowing violet-pink core & orbital rings initialize',
-    'Connected geometric nodes & particles drift across canvas',
-    'Counter-rotating rings & ambient orb sweep smoothly',
+    'Glowing core & ambient light orb fade into view',
+    'Holographic rings begin counter-rotating smoothly',
+    'Connected geometric nodes drift in harmonic motion',
+    'Vibrant light trails & particles sweep across canvas',
     'Balanced kinetic composition lands with final caption',
   ],
 };
@@ -131,7 +158,7 @@ export function buildTimeline(
   voiceText: string,
   duration = 5.0
 ): TimelineBeat[] {
-  const beats = THEME_SCENE_BEATS[theme] || THEME_SCENE_BEATS.abstract;
+  const stages = THEME_SCENE_STAGES[theme] || THEME_SCENE_STAGES.abstract;
   const totalSecs = Math.max(1, Math.round(duration));
   const result: TimelineBeat[] = [];
 
@@ -139,13 +166,16 @@ export function buildTimeline(
     const start = s;
     const end = Math.min(duration, s + 1);
     const mid = (start + end) / 2;
-    const matchedCap = captions.find(([cs, ce]) => mid >= cs && mid <= ce)?.[2] || captions[s % Math.max(1, captions.length)]?.[2] || '—';
-    const beatIdx = Math.min(beats.length - 1, Math.floor((s / totalSecs) * beats.length));
+    const matchedCap =
+      captions.find(([cs, ce]) => mid >= cs && mid <= ce)?.[2] ||
+      captions[Math.min(captions.length - 1, Math.floor((s / totalSecs) * captions.length))]?.[2] ||
+      '—';
+    const stageIdx = Math.min(stages.length - 1, Math.floor((s / totalSecs) * stages.length));
 
     result.push({
       range: `${start}s – ${end}s`,
-      scene: beats[beatIdx],
-      audio: s === 0 && voiceText ? `Voiceover: "${voiceText}"` : `Narrating "${matchedCap}" + synth`,
+      scene: stages[stageIdx],
+      audio: `"${matchedCap}"`,
       caption: matchedCap,
     });
   }
@@ -157,8 +187,8 @@ export function generateProceduralScene(prompt: string, durationSec = 5.0): Cust
   const { theme, bg1, bg2, accent, accent2 } = detectTheme(prompt);
   const [beat1, beat2, beat3] = splitBeats(prompt);
   const duration = Math.min(60, Math.max(3, Number(durationSec) || 5.0));
-  const captions = buildCaptionsForPrompt(prompt, duration);
-  const voiceText = prompt.trim().slice(0, 180);
+  const voiceText = buildNarrationForPrompt(prompt, theme);
+  const captions = buildCaptionsForPrompt(voiceText, duration);
   const timeline = buildTimeline(theme, captions, voiceText, duration);
 
   const spec: Record<string, unknown> = {
@@ -171,6 +201,7 @@ export function generateProceduralScene(prompt: string, durationSec = 5.0): Cust
     seed,
     voiceText,
     captions,
+    timeline,
     showCaptions: true,
     template: 'template.html',
   };
@@ -590,12 +621,24 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
 
   function drawCaptions(t) {
     if (SPEC.showCaptions === false) return;
+    const tlList = Array.isArray(SPEC.timeline) ? SPEC.timeline : [];
     const caps = Array.isArray(SPEC.captions) ? SPEC.captions : [];
-    const active = caps.find((c) => t >= c[0] && t <= c[1]);
-    if (!active) return;
-    const text = String(active[2] || '');
-    if (!text) return;
-    const pop = 1 - Math.pow(1 - Math.max(0, Math.min(1, (t - active[0]) / 0.16)), 3);
+    let text = '';
+    let startT = 0;
+
+    if (tlList.length > 0) {
+      const idx = Math.min(tlList.length - 1, Math.max(0, Math.floor(t)));
+      text = String((tlList[idx] && tlList[idx].caption) || '');
+      startT = idx;
+    } else {
+      const active = caps.find((c) => t >= c[0] && t <= c[1]);
+      if (active) {
+        text = String(active[2] || '');
+        startT = active[0];
+      }
+    }
+    if (!text || text === '—') return;
+    const pop = 1 - Math.pow(1 - Math.max(0, Math.min(1, (t - startT) / 0.16)), 3);
 
     ctx.save();
     ctx.font = '700 36px Poppins, sans-serif';

@@ -4,7 +4,14 @@ import {
   getSkill,
   type SkillMeta,
 } from '@/lib/skills';
-import { buildCaptionsForPrompt, buildTimeline, generateProceduralScene, type TimelineBeat } from '@/lib/customScene';
+import {
+  buildCaptionsForPrompt,
+  buildNarrationForPrompt,
+  buildTimeline,
+  detectTheme,
+  generateProceduralScene,
+  type TimelineBeat,
+} from '@/lib/customScene';
 
 interface GenerateBody {
   prompt?: string;
@@ -80,10 +87,14 @@ Strict technical requirements for the HTML:
 
 Return ONLY valid JSON:
 {
-  "title": "short headline from prompt",
+  "title": "short 2-4 word headline",
   "subtitle": "short supporting line",
   "duration": ${targetDuration},
   "accent": "#rrggbb",
+  "voiceText": "natural engaging spoken narration for ${targetDuration} seconds (~${Math.round(targetDuration * 2.2)} words)",
+  "timeline": [
+    { "range": "0s – 1s", "scene": "exact visual action in this second", "audio": "spoken phrase in this second", "caption": "2-4 word caption" }
+  ],
   "html": "<!doctype html>..."
 }`;
 
@@ -113,9 +124,24 @@ Return ONLY valid JSON:
   }
 
   const dur = targetDuration;
-  const captions = buildCaptionsForPrompt(prompt, dur);
-  const voiceText = prompt.trim().slice(0, 180);
-  const timeline = Array.isArray(parsed.timeline) ? parsed.timeline : buildTimeline('abstract', captions, voiceText, dur);
+  const detectedTheme = detectTheme(prompt).theme;
+  const voiceText =
+    typeof parsed.voiceText === 'string' && parsed.voiceText.trim()
+      ? parsed.voiceText.trim()
+      : buildNarrationForPrompt(prompt, detectedTheme);
+  const captions = buildCaptionsForPrompt(voiceText, dur);
+  const timeline =
+    Array.isArray(parsed.timeline) && parsed.timeline.length > 0
+      ? parsed.timeline.map((b: TimelineBeat, idx: number) => {
+          const cap = captions[Math.min(captions.length - 1, idx)]?.[2] || b.caption || '';
+          return {
+            range: b.range || `${idx}s – ${Math.min(dur, idx + 1)}s`,
+            scene: b.scene || '',
+            audio: `"${cap}"`,
+            caption: cap,
+          };
+        })
+      : buildTimeline(detectedTheme, captions, voiceText, dur);
 
   return {
     spec: {
@@ -123,8 +149,10 @@ Return ONLY valid JSON:
       subtitle: String(parsed.subtitle || ''),
       duration: dur,
       accent: String(parsed.accent || '#8b5cf6'),
+      theme: detectedTheme,
       voiceText,
       captions,
+      timeline,
       showCaptions: true,
       template: 'template.html',
     },

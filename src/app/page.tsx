@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  Code2,
   Download,
   Film,
   KeyRound,
@@ -60,7 +59,6 @@ export default function StudioPage() {
   const [timeline, setTimeline] = useState<TimelineBeat[]>([]);
   const [hasClickedGenerate, setHasClickedGenerate] = useState(false);
   const [breakdownCollapsed, setBreakdownCollapsed] = useState(false);
-  const [showHtmlEditor, setShowHtmlEditor] = useState(false);
 
   const [hasGeminiKey, setHasGeminiKey] = useState(false);
   const [maskedGeminiKey, setMaskedGeminiKey] = useState('');
@@ -896,38 +894,17 @@ export default function StudioPage() {
             </div>
           )}
 
-          {/* Optional Custom Scene HTML Code Editor */}
-          {activeSkillId === 'custom' && customHtml && (
-            <div className={BRUTAL_CARD}>
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-zinc-900">Generated Scene Code (HTML5 + GSAP)</span>
-                <button
-                  type="button"
-                  onClick={() => setShowHtmlEditor((v) => !v)}
-                  className={`${BRUTAL_BTN} bg-[#FFFDF7] px-3 py-1.5 text-xs text-zinc-950 hover:bg-amber-100`}
-                >
-                  <Code2 className="h-3.5 w-3.5" />
-                  {showHtmlEditor ? 'Hide Code' : 'Edit Code'}
-                </button>
-              </div>
-              {showHtmlEditor && (
-                <textarea
-                  value={customHtml}
-                  onChange={(e) => setCustomHtml(e.target.value)}
-                  rows={12}
-                  className="mt-3 w-full rounded-lg border-2 border-zinc-900 bg-zinc-950 p-3 font-mono text-xs text-amber-200 focus:outline-none"
-                />
-              )}
-            </div>
-          )}
+        </section>
 
+        {/* Right Column: Actions + 9:16 Stage + Logs + History */}
+        <section className="space-y-6 lg:col-span-5">
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => refreshPreview(activeSkillId, spec, customHtml)}
               disabled={previewLoading}
-              className={`${BRUTAL_BTN} bg-white px-4 py-2.5 text-sm text-zinc-950 hover:bg-amber-100`}
+              className={`${BRUTAL_BTN} flex-1 bg-white px-4 py-2.5 text-xs text-zinc-950 hover:bg-amber-100`}
             >
               <RefreshCw className={`h-4 w-4 ${previewLoading ? 'animate-spin' : ''}`} />
               Update Live Preview
@@ -937,7 +914,7 @@ export default function StudioPage() {
               type="button"
               onClick={handleRenderMp4}
               disabled={activeJob?.status === 'running'}
-              className={`${BRUTAL_BTN} bg-emerald-400 px-6 py-2.5 text-sm text-zinc-950 hover:bg-emerald-300`}
+              className={`${BRUTAL_BTN} flex-1 bg-emerald-400 px-4 py-2.5 text-xs text-zinc-950 hover:bg-emerald-300`}
             >
               {activeJob?.status === 'running' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -951,10 +928,7 @@ export default function StudioPage() {
                   : 'Export Video'}
             </button>
           </div>
-        </section>
 
-        {/* Right Column: 9:16 Stage + Logs + History */}
-        <section className="space-y-6 lg:col-span-5">
           <div className={BRUTAL_CARD}>
             {/* Stage Tabs */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
