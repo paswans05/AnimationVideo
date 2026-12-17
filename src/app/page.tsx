@@ -45,7 +45,7 @@ const CUSTOM_SKILL_META: SkillMeta = {
 };
 
 const BRUTAL_CARD =
-  'rounded-xl border-2 border-zinc-900 bg-white p-5 shadow-[5px_5px_0px_0px_#18181B]';
+  'rounded-xl border-2 border-zinc-900 bg-white p-3.5 sm:p-5 shadow-[4px_4px_0px_0px_#18181B] sm:shadow-[5px_5px_0px_0px_#18181B]';
 const BRUTAL_BTN =
   'inline-flex items-center justify-center gap-2 rounded-lg border-2 border-zinc-900 font-semibold transition-all shadow-[3px_3px_0px_0px_#18181B] hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[4px_4px_0px_0px_#18181B] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none';
 
@@ -506,12 +506,12 @@ export default function StudioPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FFFDF7] text-zinc-950">
+    <div className="min-h-screen overflow-x-hidden bg-[#FFFDF7] text-zinc-950">
       {/* Header (Gitingest-style clean neo-brutalist bar) */}
       <header className="sticky top-0 z-20 border-b-2 border-zinc-900 bg-[#FFFDF7]/95 backdrop-blur">
-        <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
           <div className="flex items-center">
-            <Link href="/" className="inline-flex items-center text-2xl font-extrabold tracking-tight text-zinc-950">
+            <Link href="/" className="inline-flex items-center text-xl font-extrabold tracking-tight text-zinc-950 sm:text-2xl">
               <span>
                 Animation<span className="text-amber-500">Video</span>
               </span>
@@ -521,29 +521,29 @@ export default function StudioPage() {
           <nav className="order-3 flex w-full items-center justify-center gap-2 md:order-2 md:w-auto md:absolute md:left-1/2 md:-translate-x-1/2">
             <Link
               href="/"
-              className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-amber-300 px-3.5 font-mono text-xs font-bold uppercase text-zinc-950 shadow-[2px_2px_0px_0px_#18181B]"
+              className="inline-flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-amber-300 px-3 font-mono text-xs font-bold uppercase text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] sm:h-9 sm:flex-none sm:px-3.5"
             >
               Studio
             </Link>
             <Link
               href="/overlay"
-              className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-3.5 font-mono text-xs font-bold uppercase text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100"
+              className="inline-flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-3 font-mono text-xs font-bold uppercase text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 sm:h-9 sm:flex-none sm:px-3.5"
             >
               Overlay
             </Link>
           </nav>
 
-          <div className="order-2 flex items-center justify-end gap-2 md:order-3">
+          <div className="order-2 flex items-center justify-end gap-1.5 sm:gap-2 md:order-3">
             <a
               href="https://github.com/paswans05/AnimationVideo"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-3 font-mono text-xs font-bold text-zinc-900 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100"
+              className="inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-2 font-mono text-[11px] font-bold text-zinc-900 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs"
             >
-              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-current" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 fill-current sm:h-4 sm:w-4" aria-hidden="true">
                 <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
               </svg>
-              <span>GitHub</span>
+              <span className="hidden sm:inline">GitHub</span>
               <span className="text-amber-500">★</span>
               <span>
                 {githubStars === null
@@ -562,17 +562,18 @@ export default function StudioPage() {
               type="button"
               disabled={isBusy}
               onClick={() => setShowKeyModal(true)}
-              className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-3 font-mono text-xs font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
+              className="inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-2 font-mono text-[11px] font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs"
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-              {hasGeminiKey ? 'Gemini Key Set' : 'Set Gemini Key'}
+              <span className="sm:hidden">{hasGeminiKey ? 'Key Set' : 'API Key'}</span>
+              <span className="hidden sm:inline">{hasGeminiKey ? 'Gemini Key Set' : 'Set Gemini Key'}</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Workspace */}
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-12">
+      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-3 py-5 sm:gap-6 sm:px-6 sm:py-8 lg:grid-cols-12">
         {/* Left Column: Prompt, Audio & Actions */}
         <section className="space-y-6 lg:col-span-7">
           {/* Prompt Box */}
@@ -608,13 +609,13 @@ export default function StudioPage() {
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <div ref={durationMenuRef} className="relative">
                   <button
                     type="button"
                     disabled={isBusy}
                     onClick={() => setDurationMenuOpen((v) => !v)}
-                    className={`${BRUTAL_BTN} h-10 bg-[#FFFDF7] px-3.5 text-xs text-zinc-950 hover:bg-amber-100`}
+                    className={`${BRUTAL_BTN} h-10 bg-[#FFFDF7] px-3 text-xs text-zinc-950 hover:bg-amber-100 sm:px-3.5`}
                   >
                     <span className="font-mono text-amber-600">Duration:</span>
                     <span className="font-mono font-bold">{videoDuration}s</span>
@@ -624,7 +625,7 @@ export default function StudioPage() {
                   </button>
 
                   {durationMenuOpen && (
-                    <div className="absolute right-0 top-full z-30 mt-2 w-36 rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B]">
+                    <div className="absolute left-0 top-full z-30 mt-2 w-36 rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B] sm:left-auto sm:right-0">
                       {[5, 10, 15, 20, 30, 45].map((sec) => {
                         const active = sec === videoDuration;
                         return (
@@ -678,7 +679,7 @@ export default function StudioPage() {
                     </button>
 
                     {modelMenuOpen && geminiModels.length > 0 && (
-                      <div className="absolute right-0 top-full z-30 mt-2 max-h-64 w-72 overflow-y-auto rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B]">
+                      <div className="absolute left-0 top-full z-30 mt-2 max-h-64 w-64 max-w-[calc(100vw-3rem)] overflow-y-auto rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B] sm:left-auto sm:right-0 sm:w-72">
                         {geminiModels.map((m) => {
                           const active = m.id === selectedModel;
                           return (
@@ -716,7 +717,7 @@ export default function StudioPage() {
                     generateFromPrompt(prompt, 'custom');
                   }}
                   disabled={isBusy || !prompt.trim()}
-                  className={`${BRUTAL_BTN} h-10 bg-amber-400 px-4 text-xs text-zinc-950 hover:bg-amber-300`}
+                  className={`${BRUTAL_BTN} h-10 w-full bg-amber-400 px-4 text-xs text-zinc-950 hover:bg-amber-300 sm:w-auto`}
                 >
                   {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                   {generating ? 'Generating...' : 'Generate Scene'}
@@ -999,7 +1000,7 @@ export default function StudioPage() {
             {/* 9:16 Vertical Stage */}
             <div className="flex justify-center">
               {stageTab === 'preview' && (
-                <div className="relative h-[576px] w-[324px] overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B]">
+                <div className="relative h-[480px] w-[270px] overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B] sm:h-[576px] sm:w-[324px]">
                   {previewAudioUrl && (
                     <audio
                       ref={audioRef}
@@ -1014,11 +1015,10 @@ export default function StudioPage() {
                       key={previewKey}
                       srcDoc={previewHtml}
                       title="Live Animation Preview"
-                      className="origin-top-left border-0"
+                      className="origin-top-left border-0 scale-[0.25] sm:scale-[0.3]"
                       style={{
                         width: '1080px',
                         height: '1920px',
-                        transform: 'scale(0.3)',
                       }}
                     />
                   ) : (
@@ -1037,7 +1037,7 @@ export default function StudioPage() {
               )}
 
               {stageTab === 'video' && activeJob?.videoUrl && (
-                <div className="relative h-[576px] w-[324px] overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B]">
+                <div className="relative h-[480px] w-[270px] overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B] sm:h-[576px] sm:w-[324px]">
                   <video
                     key={activeJob.videoUrl}
                     src={activeJob.videoUrl}
