@@ -2,22 +2,24 @@
   <img src="public/logo.svg" alt="AnimationVideo Logo" width="44" height="44" align="absmiddle" />&nbsp; AnimationVideo
 </h1>
 
-
-
-A prompt-to-video animation studio that turns natural-language prompts into **1080×1920 vertical MP4 videos** with synchronized soundtracks — rendered locally on your machine.
+A mobile-responsive prompt-to-video animation studio that turns natural-language prompts into **1080×1920 vertical videos** with human neural voiceovers, synced captions, and background soundtracks.
 
 ## Features
 
-- **Prompt-to-Scene Generation:** Describe any scene and generate a custom HTML5 Canvas + GSAP animation (`1080×1920`, 30 fps) using **Gemini AI** (`gemini-2.5-flash`) or the built-in **Procedural Scene Engine** (works offline with zero API keys).
-- **Synchronized Audio Soundtrack:** Pure JavaScript WAV synthesizer (`scripts/audio.mjs`) with `Auto`, `Ambient`, `Electronic`, `Cinematic`, `Retro`, and `Mute` modes — played in live preview and muxed into the final MP4 via `ffmpeg`.
-- **Instant 9:16 Live Preview:** Preview animations and audio immediately in the browser before rendering, plus inspect or edit the generated HTML5 + GSAP code.
-- **MP4 & Contact Sheet Export:** Renders high-quality MP4 videos via **HyperFrames** and generates an Instagram Reels safe-area contact sheet (`spec.sheet.jpg`).
-- **Neo-Brutalist Studio UI:** Clean warm-cream and amber developer-focused interface.
+- **Prompt-to-Scene Generation:** Describe any scene and generate a custom HTML5 Canvas + GSAP animation (`1080×1920`, 30 fps) using **Gemini AI** (auto-fetching available models for your key via `/api/gemini-models`) or the built-in **Procedural Scene Engine** (works offline with zero API keys).
+- **Duration & Model Controls:** Choose video duration (`5s`–`45s`) and pick from available Gemini models before generating.
+- **Second-by-Second Breakdown:** Collapsible, scrollable per-second timeline showing **Scene**, **Voice**, and **Caption** beats, with inline **Human Voiceover** (`Guy (US)`, `Jenny (US)`, `Prabhat (IN)`, `Neerja (IN)`, `No Voice`) and **Captions: ON/OFF** controls.
+- **Human Neural Voiceover & Synced Audio:** `scripts/voiceover.mjs` combines `edge-tts` neural narration with a pure JavaScript WAV synthesizer (`scripts/audio.mjs`) via `ffmpeg`, plus synced on-screen Instagram-safe captions.
+- **Instant 9:16 Live Preview:** Stateless `srcDoc` preview with synced audio playback and manual Play / Mute controls (no auto-play on load).
+- **Dual-Mode Export (Local & Vercel):**
+  - **Local:** Full **HyperFrames + FFmpeg** MP4 rendering (`spec.mp4`), Instagram safe-area contact sheet (`spec.sheet.jpg`), and `Recent Renders` history with Clear support.
+  - **Vercel:** Automatic browser-side `MediaRecorder` + `canvas.captureStream(30)` + `AudioContext` video export.
+- **Neo-Brutalist Studio UI:** Mobile-responsive warm-cream & amber interface with themed scrollbars, `httpOnly` cookie key storage, and an `/overlay` Coming Soon workspace.
 
 ## Prerequisites
 
 - **Node.js 18+** (with `npm` / `npx`)
-- **ffmpeg** & **ffprobe** on your `PATH`
+- **Local MP4 rendering & neural voiceover (optional for cloud):** `ffmpeg` & `ffprobe` on `PATH`, and `python -m pip install edge-tts`
 
 ## Quick Start
 
@@ -32,9 +34,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### Optional: Gemini API Key
 
-For AI-authored custom scenes tailored to any prompt, either:
-- Click **Set Gemini Key** in the Studio header, or
-- Set `GEMINI_API_KEY` in `.env.local` before starting `npm run dev`.
+- Click **Set Key** in the Studio header to store your key securely in an `httpOnly` cookie (available models are fetched automatically), or
+- Set `GEMINI_API_KEY` in `.env` / `.env.local` (or in Vercel Project Environment Variables).
 
 Without a key, the Studio automatically uses its built-in Procedural Scene Engine.
 
@@ -43,37 +44,47 @@ Without a key, the Studio automatically uses its built-in Procedural Scene Engin
 ```text
 src/
   app/
-    page.tsx                          Studio UI
+    page.tsx                          Studio UI (mobile responsive)
+    overlay/page.tsx                  Overlay Studio (Coming Soon)
     icon.svg                          App favicon
+    globals.css                       Tailwind + Neo-Brutalist scrollbars
     api/
-      generate/route.ts               Prompt -> custom scene (Gemini + procedural fallback)
-      preview/route.ts                Prepares live 9:16 preview + audio.wav
+      capabilities/route.ts           Local vs Vercel capability detection
+      gemini-models/route.ts          Fetches available Gemini models for key
+      generate/route.ts               Prompt -> custom scene, narration & timeline
+      key/route.ts                    httpOnly cookie storage for Gemini key
+      preview/route.ts                Stateless srcDoc preview + base64 audio
       preview-file/[...path]/route.ts Serves preview assets
-      render/route.ts                 Background MP4 render job
-      jobs/                           Job status & render history
+      render/route.ts                 Background MP4 render job (local)
+      jobs/                           Job status & Clear history
       media/[jobId]/[filename]/       MP4 (206 range streaming) & contact sheet
   lib/
-    customScene.ts                    Procedural HTML5 Canvas + GSAP scene generator
+    customScene.ts                    7 procedural themes, captions & timeline
     jobs.ts                           Job persistence (.jobs/)
-    paths.ts                          Workspace paths
+    paths.ts                          Local & Vercel (/tmp) paths
 scripts/
-  anim.mjs                            Asset preparation, HyperFrames render, FFmpeg muxing & sheet
-  audio.mjs                           Pure JS 44.1 kHz stereo WAV soundtrack synthesizer
+  anim.mjs                            Asset prep, HyperFrames render, FFmpeg mux & sheet
+  audio.mjs                           Pure JS 44.1 kHz stereo WAV synthesizer
+  voiceover.mjs                       edge-tts neural voiceover + FFmpeg mixer
   prepare_preview.mjs                 Live preview builder
   build_scene.mjs                     MP4 + audio + contact sheet builder
-kit/                                  Bundled fonts, GSAP, and Three.js assets
+  make_demo.mjs                       36.5s Instagram Reels demo generator
+docs/
+  animationvideo-demo.mp4             36.5s demo reel with voiceover & captions
+  animationvideo-demo.sheet.jpg       Instagram safe-area contact sheet
 public/logo.svg                       AnimationVideo logo
 ```
 
 ## Built-in Themes & Skills
 
-- **7 Procedural Scene Themes** (`src/lib/customScene.ts`): `space` (Mars launch, nebulae, spiral galaxy), `cyberpunk` (synthwave sun, neon skyline, hover-cars), `ocean` (layered waves, horizon glow), `nature` (sunrise, atmospheric mountains), `tech` (quantum core, neural network), `finance` (animated area/bar chart, trendline), and `abstract`.
-- **13 Classic Skills** (`skills/`): `ps2`, `sims`, `roblox`, `anthropic`, `vox`, `low-poly`, `minecraft`, `kurzgesagt`, `dan-koe`, `map-route`, `breakdown`, `graph`, and `minimalistic-graphics` — all verified with `scripts/prepare_preview.mjs` and `scripts/build_scene.mjs`.
+- **7 Procedural Scene Themes** (`src/lib/customScene.ts`): `space`, `cyberpunk`, `ocean`, `nature`, `tech`, `finance`, and `abstract`.
+- **13 Classic Skills** (`skills/`): `ps2`, `sims`, `roblox`, `anthropic`, `vox`, `low-poly`, `minecraft`, `kurzgesagt`, `dan-koe`, `map-route`, `breakdown`, `graph`, and `minimalistic-graphics`.
 
-## Contributing
+## Changelog & Contributing
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add new procedural themes, GSAP/Three.js skills, or audio presets.
+- See [CHANGELOG.md](CHANGELOG.md) for the full release history.
+- Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add new themes, skills, or audio presets.
 
 ## License
 
-MIT
+MIT — Copyright (c) 2026 [Sanjay Paswan](LICENSE)
