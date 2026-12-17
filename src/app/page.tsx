@@ -636,11 +636,10 @@ export default function StudioPage() {
                               setVideoDuration(sec);
                               setDurationMenuOpen(false);
                             }}
-                            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs font-bold transition ${
-                              active
+                            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs font-bold transition ${active
                                 ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
                                 : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
-                            }`}
+                              }`}
                           >
                             <span>{sec}s</span>
                             {sec === 5 && (
@@ -668,8 +667,8 @@ export default function StudioPage() {
                         {modelsLoading
                           ? 'Checking...'
                           : geminiModels.length > 0
-                          ? selectedModel
-                          : 'No models'}
+                            ? selectedModel
+                            : 'No models'}
                       </span>
                       {geminiModels.length > 0 && (
                         <ChevronDown
@@ -690,11 +689,10 @@ export default function StudioPage() {
                                 setSelectedModel(m.id);
                                 setModelMenuOpen(false);
                               }}
-                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left font-mono text-xs font-bold transition ${
-                                active
+                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left font-mono text-xs font-bold transition ${active
                                   ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
                                   : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
-                              }`}
+                                }`}
                             >
                               <span className="truncate">{m.id}</span>
                               {m.isFlash && (
@@ -743,9 +741,8 @@ export default function StudioPage() {
                       setShowCaptions(next);
                       refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
                     }}
-                    className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition disabled:pointer-events-none disabled:opacity-50 ${
-                      showCaptions ? 'bg-emerald-200 text-zinc-950' : 'bg-zinc-200 text-zinc-700'
-                    }`}
+                    className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition disabled:pointer-events-none disabled:opacity-50 ${showCaptions ? 'bg-emerald-200 text-zinc-950' : 'bg-zinc-200 text-zinc-700'
+                      }`}
                   >
                     Captions: {showCaptions ? 'ON' : 'OFF'}
                   </button>
@@ -819,11 +816,10 @@ export default function StudioPage() {
                                     setVoiceMenuOpen(false);
                                     refreshPreview(activeSkillId, spec, customHtml, audioPreset, v.id, showCaptions, voiceText);
                                   }}
-                                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-xs font-bold transition ${
-                                    active
+                                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-xs font-bold transition ${active
                                       ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
                                       : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
-                                  }`}
+                                    }`}
                                 >
                                   <span>{v.label}</span>
                                 </button>
@@ -873,11 +869,10 @@ export default function StudioPage() {
                               Caption
                             </span>
                             <span
-                              className={`rounded px-2 py-0.5 ${
-                                showCaptions
+                              className={`rounded px-2 py-0.5 ${showCaptions
                                   ? 'border border-zinc-900 bg-zinc-950 font-bold text-amber-300'
                                   : 'text-zinc-500 line-through'
-                              }`}
+                                }`}
                             >
                               {beat.caption}
                             </span>
@@ -1042,7 +1037,6 @@ export default function StudioPage() {
                     key={activeJob.videoUrl}
                     src={activeJob.videoUrl}
                     controls
-                    loop
                     className="h-full w-full object-contain"
                   />
                 </div>
