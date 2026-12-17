@@ -1,97 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <defs>
-    <!-- Deep obsidian studio backdrop -->
-    <linearGradient id="bg-base" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#141129" />
-      <stop offset="50%" stop-color="#0C0A18" />
-      <stop offset="100%" stop-color="#07070D" />
-    </linearGradient>
-
-    <!-- Subtle glass rim highlight -->
-    <linearGradient id="rim-stroke" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#C084FC" stop-opacity="0.65" />
-      <stop offset="45%" stop-color="#6366F1" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#EC4899" stop-opacity="0.45" />
-    </linearGradient>
-
-    <!-- Ambient core glow -->
-    <radialGradient id="core-glow" cx="50%" cy="52%" r="48%">
-      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.38" />
-      <stop offset="55%" stop-color="#EC4899" stop-opacity="0.14" />
-      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
-    </radialGradient>
-
-    <!-- Back motion ribbon (Cyan -> Indigo) -->
-    <linearGradient id="ribbon-back" x1="28" y1="26" x2="84" y2="102" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38BDF8" />
-      <stop offset="55%" stop-color="#6366F1" />
-      <stop offset="100%" stop-color="#4338CA" />
-    </linearGradient>
-
-    <!-- Front play/A prism (Violet -> Fuchsia -> Warm Pink) -->
-    <linearGradient id="ribbon-front" x1="42" y1="24" x2="104" y2="96" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#F0ABFC" />
-      <stop offset="40%" stop-color="#A855F7" />
-      <stop offset="100%" stop-color="#EC4899" />
-    </linearGradient>
-
-    <!-- Specular highlight on front fold -->
-    <linearGradient id="fold-shine" x1="44" y1="30" x2="96" y2="70" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-    </linearGradient>
-
-    <filter id="soft-shadow" x="-15%" y="-15%" width="130%" height="130%">
-      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.55" />
-    </filter>
-  </defs>
-
-  <!-- Squircle container -->
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg-base)" />
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#core-glow)" />
-  <rect x="7" y="7" width="114" height="114" rx="27" stroke="url(#rim-stroke)" stroke-width="2" />
-
-  <!-- Subtle curved motion arc behind mark -->
+  <!-- Hard neo-brutalist offset shadow -->
+  <rect x="16" y="16" width="100" height="100" rx="22" fill="#18181B" />
+  <!-- Cream-amber rounded square -->
+  <rect x="10" y="10" width="100" height="100" rx="22" fill="#FEF3C7" stroke="#18181B" stroke-width="5" />
+  <!-- Stacked 3-layer icon -->
   <path
-    d="M27 84C22 65 29 41 47 30"
-    stroke="#38BDF8"
-    stroke-opacity="0.28"
-    stroke-width="2.5"
+    d="M60 35L35 47.5L60 60L85 47.5L60 35Z"
+    stroke="#18181B"
+    stroke-width="5.5"
     stroke-linecap="round"
+    stroke-linejoin="round"
   />
   <path
-    d="M101 44C106 63 99 87 81 98"
-    stroke="#F472B6"
-    stroke-opacity="0.28"
-    stroke-width="2.5"
+    d="M35 60L60 72.5L85 60"
+    stroke="#18181B"
+    stroke-width="5.5"
     stroke-linecap="round"
+    stroke-linejoin="round"
   />
-
-  <!-- Back geometric wing (forms left leg of 'A' + motion depth) -->
   <path
-    d="M34 94C30.5 94 28.4 90.2 30.2 87.2L56.2 34.4C58.8 29.1 65.8 28.2 69.6 32.6L74.5 38.4L47.8 90.8C46.6 92.8 44.4 94 42.1 94H34Z"
-    fill="url(#ribbon-back)"
-    filter="url(#soft-shadow)"
-  />
-
-  <!-- Front geometric Play + right wing (forms 'A/V' + Play prism) -->
-  <path
-    d="M52 37.8C52 32.4 57.9 29.1 62.5 31.9L98.6 54.4C102.9 57.1 102.9 63.3 98.6 66L62.5 88.5C57.9 91.3 52 88 52 82.6V37.8Z"
-    fill="url(#ribbon-front)"
-    filter="url(#soft-shadow)"
-  />
-
-  <!-- Crisp inner glass facet / highlight -->
-  <path
-    d="M55.5 39.2C55.5 36.4 58.6 34.7 61 36.2L94.4 57C96.6 58.4 96.6 61.6 94.4 63L61 83.8C58.6 85.3 55.5 83.6 55.5 80.8V39.2Z"
-    stroke="url(#fold-shine)"
-    stroke-width="1.6"
-  />
-
-  <!-- Bright inner play core -->
-  <path
-    d="M62 49.5C62 47.4 64.3 46.1 66.1 47.2L82.2 57.7C83.8 58.7 83.8 61.1 82.2 62.1L66.1 72.6C64.3 73.7 62 72.4 62 70.3V49.5Z"
-    fill="#FFFFFF"
-    fill-opacity="0.92"
+    d="M35 72.5L60 85L85 72.5"
+    stroke="#18181B"
+    stroke-width="5.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
   />
 </svg>

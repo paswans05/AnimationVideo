@@ -4,7 +4,7 @@ import {
   getSkill,
   type SkillMeta,
 } from '@/lib/skills';
-import { buildCaptionsForPrompt, generateProceduralScene } from '@/lib/customScene';
+import { buildCaptionsForPrompt, buildTimeline, generateProceduralScene, type TimelineBeat } from '@/lib/customScene';
 
 interface GenerateBody {
   prompt?: string;
@@ -52,7 +52,7 @@ Return ONLY valid JSON: { "spec": { ... } }`;
 async function callGeminiCustomScene(
   apiKey: string,
   prompt: string
-): Promise<{ spec: Record<string, unknown>; html: string } | null> {
+): Promise<{ spec: Record<string, unknown>; html: string; timeline: TimelineBeat[] } | null> {
   const systemInstruction = `You are an expert motion graphics engineer creating a 1080x1920 vertical HTML5 Canvas + GSAP animation for the user's prompt.
 Create a UNIQUE, visually rich animated scene specifically depicting what the user asked for (characters, objects, environment, motion, lighting, and kinetic typography). Do NOT make a generic template.
 
@@ -102,18 +102,24 @@ Return ONLY valid JSON:
     return null;
   }
 
+  const dur = Number(parsed.duration || 5.0);
+  const captions = buildCaptionsForPrompt(prompt, dur);
+  const voiceText = prompt.trim().slice(0, 180);
+  const timeline = Array.isArray(parsed.timeline) ? parsed.timeline : buildTimeline('abstract', captions, voiceText);
+
   return {
     spec: {
       title: String(parsed.title || prompt.slice(0, 32)),
       subtitle: String(parsed.subtitle || ''),
-      duration: Number(parsed.duration || 5.0),
+      duration: dur,
       accent: String(parsed.accent || '#8b5cf6'),
-      voiceText: prompt.trim().slice(0, 180),
-      captions: buildCaptionsForPrompt(prompt, Number(parsed.duration || 5.0)),
+      voiceText,
+      captions,
       showCaptions: true,
       template: 'template.html',
     },
     html: parsed.html,
+    timeline,
   };
 }
 
@@ -138,6 +144,7 @@ export async function POST(req: NextRequest) {
               skillId: 'custom',
               spec: aiScene.spec,
               customHtml: aiScene.html,
+              timeline: aiScene.timeline,
               mode: 'gemini',
             });
           }
@@ -147,6 +154,7 @@ export async function POST(req: NextRequest) {
             skillId: 'custom',
             spec: proc.spec,
             customHtml: proc.html,
+            timeline: proc.timeline,
             mode: 'fallback',
             warning: err instanceof Error ? err.message : 'Gemini failed, used procedural scene',
           });
@@ -158,6 +166,7 @@ export async function POST(req: NextRequest) {
         skillId: 'custom',
         spec: proc.spec,
         customHtml: proc.html,
+        timeline: proc.timeline,
         mode: 'fallback',
       });
     }

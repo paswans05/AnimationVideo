@@ -1,7 +1,15 @@
+export interface TimelineBeat {
+  range: string;
+  scene: string;
+  audio: string;
+  caption: string;
+}
+
 export interface CustomSceneResult {
   spec: Record<string, unknown>;
   html: string;
   theme: string;
+  timeline: TimelineBeat[];
 }
 
 function hashString(str: string): number {
@@ -72,12 +80,83 @@ export function buildCaptionsForPrompt(prompt: string, duration = 5.0): Array<[n
   ]);
 }
 
+const THEME_SCENE_BEATS: Record<string, [string, string, string, string]> = {
+  space: [
+    'Deep space nebulae, twinkling stars & Mars horizon glow fade in',
+    'Futuristic rocket ignites plasma engines with volumetric dust clouds',
+    'Rocket ascends rapidly leaving a bright golden plasma trail',
+    'Rocket enters orbit past distant spiral galaxy & headline lands',
+  ],
+  cyberpunk: [
+    'Synthwave sun disc rises behind neon-lit skyscraper skyline',
+    'Perspective neon grid illuminates with rain streaks',
+    'Multiple hover-cars race across highway leaving cyan/pink trails',
+    'Full cyberpunk cityscape pulses with title & caption payoff',
+  ],
+  ocean: [
+    'Golden horizon sun & turquoise sky shimmer over calm water',
+    'Layered ocean waves roll in with glowing sea-foam crests',
+    'Bioluminescent light particles drift upward from the sea',
+    'Smooth rhythmic waves settle beneath the headline',
+  ],
+  nature: [
+    'Warm sunrise halo expands behind 4 atmospheric mountain ridges',
+    'Sun climbs higher casting golden light across peaks',
+    'Floating light particles drift upward through mountain air',
+    'Serene sunrise panorama holds with final caption',
+  ],
+  tech: [
+    'Glowing quantum core & 4 counter-rotating holographic rings appear',
+    'Neural network nodes connect with glowing cyan/purple edges',
+    'Data pulses & orbital rings accelerate in sync',
+    'Full interconnected quantum network stabilizes',
+  ],
+  finance: [
+    'Dark emerald backdrop illuminates with rising gradient bars',
+    'Trendline climbs upward across sequential bar milestones',
+    'Final hero bar peaks with pulsing golden endpoint',
+    'Upward growth chart locks in with final payoff',
+  ],
+  abstract: [
+    'Glowing violet-pink core & orbital rings initialize',
+    'Connected geometric nodes & particles drift across canvas',
+    'Counter-rotating rings & ambient orb sweep smoothly',
+    'Balanced kinetic composition lands with final caption',
+  ],
+};
+
+export function buildTimeline(
+  theme: string,
+  captions: Array<[number, number, string]>,
+  voiceText: string
+): TimelineBeat[] {
+  const beats = THEME_SCENE_BEATS[theme] || THEME_SCENE_BEATS.abstract;
+  if (captions.length === 0) {
+    return [
+      {
+        range: '0.0s – 5.0s',
+        scene: beats[0],
+        audio: voiceText || 'Synced audio soundtrack',
+        caption: '—',
+      },
+    ];
+  }
+  return captions.map(([start, end, cap], idx) => ({
+    range: `${start.toFixed(1)}s – ${end.toFixed(1)}s`,
+    scene: beats[idx % beats.length],
+    audio: idx === 0 && voiceText ? `Voiceover: "${voiceText}" + soft synth bed` : `Narrating "${cap}" + synth pulse`,
+    caption: cap,
+  }));
+}
+
 export function generateProceduralScene(prompt: string): CustomSceneResult {
   const seed = hashString(prompt || 'AnimationVideo');
   const { theme, bg1, bg2, accent, accent2 } = detectTheme(prompt);
   const [beat1, beat2, beat3] = splitBeats(prompt);
   const duration = 5.0;
   const captions = buildCaptionsForPrompt(prompt, duration);
+  const voiceText = prompt.trim().slice(0, 180);
+  const timeline = buildTimeline(theme, captions, voiceText);
 
   const spec: Record<string, unknown> = {
     title: beat1 || prompt.slice(0, 32),
@@ -87,7 +166,7 @@ export function generateProceduralScene(prompt: string): CustomSceneResult {
     accent2,
     theme,
     seed,
-    voiceText: prompt.trim().slice(0, 180),
+    voiceText,
     captions,
     showCaptions: true,
     template: 'template.html',
@@ -566,5 +645,5 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
 </body>
 </html>`;
 
-  return { spec, html, theme };
+  return { spec, html, theme, timeline };
 }

@@ -3,6 +3,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Code2,
   Download,
   Film,
@@ -19,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import type { SkillMeta } from '@/lib/skills';
+import type { TimelineBeat } from '@/lib/customScene';
 import type { RenderJob } from '@/lib/jobs';
 
 type StageTab = 'preview' | 'video' | 'sheet';
@@ -52,6 +56,9 @@ export default function StudioPage() {
   const [activeSkillId, setActiveSkillId] = useState<string>('custom');
   const [spec, setSpec] = useState<Record<string, unknown>>(() => structuredClone(CUSTOM_SKILL_META.defaults));
   const [customHtml, setCustomHtml] = useState<string | null>(null);
+  const [timeline, setTimeline] = useState<TimelineBeat[]>([]);
+  const [hasClickedGenerate, setHasClickedGenerate] = useState(false);
+  const [breakdownCollapsed, setBreakdownCollapsed] = useState(false);
   const [showHtmlEditor, setShowHtmlEditor] = useState(false);
 
   const [hasGeminiKey, setHasGeminiKey] = useState(false);
@@ -88,19 +95,19 @@ export default function StudioPage() {
       .then((d) => {
         if (d && typeof d.hasKey === 'boolean') setHasGeminiKey(d.hasKey);
       })
-      .catch(() => {});
+      .catch(() => { });
     fetch('/api/capabilities')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && typeof d.serverRender === 'boolean') setServerRender(d.serverRender);
       })
-      .catch(() => {});
+      .catch(() => { });
     fetch('https://api.github.com/repos/paswans05/AnimationVideo')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && typeof d.stargazers_count === 'number') setGithubStars(d.stargazers_count);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const fetchJobs = async () => {
@@ -186,6 +193,7 @@ export default function StudioPage() {
           setVoiceText(data.spec.voiceText);
         }
         setCustomHtml(data.customHtml ?? null);
+        setTimeline(Array.isArray(data.timeline) ? data.timeline : []);
         setGenMode(data.mode);
         setLastGeneratedPrompt(promptText.trim());
         if (data.warning) {
@@ -298,7 +306,7 @@ export default function StudioPage() {
         }
       }
       if (audioCtx) {
-        await audioCtx.close().catch(() => {});
+        await audioCtx.close().catch(() => { });
       }
 
       const blob = await finished;
@@ -306,12 +314,12 @@ export default function StudioPage() {
       setActiveJob((prev) =>
         prev
           ? {
-              ...prev,
-              status: 'done',
-              finishedAt: new Date().toISOString(),
-              videoUrl: blobUrl,
-              logs: `${prev.logs}Done! Exported ${(blob.size / (1024 * 1024)).toFixed(2)} MB (${blob.type || 'video/webm'}).`,
-            }
+            ...prev,
+            status: 'done',
+            finishedAt: new Date().toISOString(),
+            videoUrl: blobUrl,
+            logs: `${prev.logs}Done! Exported ${(blob.size / (1024 * 1024)).toFixed(2)} MB (${blob.type || 'video/webm'}).`,
+          }
           : null
       );
       setStageTab('video');
@@ -319,11 +327,11 @@ export default function StudioPage() {
       setActiveJob((prev) =>
         prev
           ? {
-              ...prev,
-              status: 'error',
-              error: err instanceof Error ? err.message : 'Browser export failed',
-              logs: `${prev.logs}Error: ${err instanceof Error ? err.message : 'Export failed'}`,
-            }
+            ...prev,
+            status: 'error',
+            error: err instanceof Error ? err.message : 'Browser export failed',
+            logs: `${prev.logs}Error: ${err instanceof Error ? err.message : 'Export failed'}`,
+          }
           : null
       );
     }
@@ -448,8 +456,11 @@ export default function StudioPage() {
       <header className="sticky top-0 z-20 border-b-2 border-zinc-900 bg-[#FFFDF7]/95 backdrop-blur">
         <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center">
-            <Link href="/" className="text-2xl font-extrabold tracking-tight text-zinc-950">
+            <Link href="/" className="inline-flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-zinc-950">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+
               Animation<span className="text-amber-500">Video</span>
+
             </Link>
           </div>
 
@@ -484,8 +495,8 @@ export default function StudioPage() {
                 {githubStars === null
                   ? 'Star'
                   : githubStars >= 1000
-                  ? `${(githubStars / 1000).toFixed(1)}k`
-                  : githubStars}
+                    ? `${(githubStars / 1000).toFixed(1)}k`
+                    : githubStars}
               </span>
             </a>
             {genMode && (
@@ -531,6 +542,7 @@ export default function StudioPage() {
                     type="button"
                     onClick={() => {
                       setPrompt(qp.text);
+                      setHasClickedGenerate(true);
                       generateFromPrompt(qp.text, 'custom');
                     }}
                     className="rounded-md border-2 border-zinc-900 bg-amber-100 px-2.5 py-1 font-mono text-[11px] font-semibold text-zinc-900 transition hover:bg-amber-200"
@@ -542,7 +554,10 @@ export default function StudioPage() {
 
               <button
                 type="button"
-                onClick={() => generateFromPrompt(prompt, 'custom')}
+                onClick={() => {
+                  setHasClickedGenerate(true);
+                  generateFromPrompt(prompt, 'custom');
+                }}
                 disabled={generating || !prompt.trim()}
                 className={`${BRUTAL_BTN} bg-amber-400 px-5 py-2.5 text-sm text-zinc-950 hover:bg-amber-300`}
               >
@@ -551,6 +566,63 @@ export default function StudioPage() {
               </button>
             </div>
           </div>
+
+          {/* Second-by-Second Scene, Audio & Caption Breakdown (shown right below Generate Scene) */}
+          {hasClickedGenerate && timeline.length > 0 && (
+            <div className={BRUTAL_CARD}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm font-bold text-zinc-950">
+                  <Clock className="h-4 w-4 text-amber-600" />
+                  Generated Breakdown (Second-by-Second)
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] text-zinc-500">{timeline.length} beats</span>
+                  <button
+                    type="button"
+                    onClick={() => setBreakdownCollapsed((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-md border-2 border-zinc-900 bg-[#FFFDF7] px-2 py-1 font-mono text-[11px] font-bold text-zinc-950 transition hover:bg-amber-100"
+                  >
+                    {breakdownCollapsed ? (
+                      <>
+                        <ChevronDown className="h-3.5 w-3.5" /> Expand
+                      </>
+                    ) : (
+                      <>
+                        <ChevronUp className="h-3.5 w-3.5" /> Minimize
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+              {!breakdownCollapsed && (
+                <div className="mt-3 space-y-2.5">
+                  {timeline.map((beat, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] p-3 font-mono text-xs"
+                    >
+                      <div className="mb-2 inline-block rounded border border-zinc-900 bg-amber-300 px-2 py-0.5 text-[11px] font-bold text-zinc-950">
+                        {beat.range}
+                      </div>
+                      <div className="space-y-1 text-zinc-800">
+                        <p>
+                          <strong className="text-zinc-950">scene →</strong> {beat.scene}
+                        </p>
+                        <p>
+                          <strong className="text-zinc-950">audio →</strong>{' '}
+                          {voice === 'none' ? 'Background synth / silent' : `${voice.split('-').pop()} · ${beat.audio}`}
+                        </p>
+                        <p>
+                          <strong className="text-zinc-950">caption →</strong>{' '}
+                          {showCaptions ? beat.caption : 'Captions OFF'}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Error Banner */}
           {errorMsg && (
@@ -573,9 +645,8 @@ export default function StudioPage() {
                   setShowCaptions(next);
                   refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
                 }}
-                className={`rounded-md border-2 border-zinc-900 px-2.5 py-1 font-mono text-[11px] font-bold transition ${
-                  showCaptions ? 'bg-amber-300 text-zinc-950' : 'bg-white text-zinc-600'
-                }`}
+                className={`rounded-md border-2 border-zinc-900 px-2.5 py-1 font-mono text-[11px] font-bold transition ${showCaptions ? 'bg-amber-300 text-zinc-950' : 'bg-white text-zinc-600'
+                  }`}
               >
                 Captions: {showCaptions ? 'ON' : 'OFF'}
               </button>
@@ -595,11 +666,10 @@ export default function StudioPage() {
                     setVoice(v.id);
                     refreshPreview(activeSkillId, spec, customHtml, audioPreset, v.id, showCaptions, voiceText);
                   }}
-                  className={`rounded-lg border-2 border-zinc-900 px-2 py-1.5 font-mono text-[11px] font-bold transition ${
-                    voice === v.id
-                      ? 'bg-amber-300 text-zinc-950 shadow-[2px_2px_0px_0px_#18181B]'
-                      : 'bg-[#FFFDF7] text-zinc-700 hover:bg-amber-100'
-                  }`}
+                  className={`rounded-lg border-2 border-zinc-900 px-2 py-1.5 font-mono text-[11px] font-bold transition ${voice === v.id
+                    ? 'bg-amber-300 text-zinc-950 shadow-[2px_2px_0px_0px_#18181B]'
+                    : 'bg-[#FFFDF7] text-zinc-700 hover:bg-amber-100'
+                    }`}
                 >
                   {v.label}
                 </button>
@@ -667,8 +737,8 @@ export default function StudioPage() {
               {activeJob?.status === 'running'
                 ? 'Rendering...'
                 : serverRender
-                ? 'Render MP4 Video'
-                : 'Export Video'}
+                  ? 'Render MP4 Video'
+                  : 'Export Video'}
             </button>
           </div>
         </section>
@@ -819,10 +889,10 @@ export default function StudioPage() {
                 </span>
                 <span
                   className={`rounded-md border border-zinc-900 px-2 py-0.5 font-mono text-[11px] font-bold uppercase ${activeJob.status === 'done'
-                      ? 'bg-emerald-300 text-zinc-950'
-                      : activeJob.status === 'error'
-                        ? 'bg-rose-300 text-zinc-950'
-                        : 'bg-amber-300 text-zinc-950'
+                    ? 'bg-emerald-300 text-zinc-950'
+                    : activeJob.status === 'error'
+                      ? 'bg-rose-300 text-zinc-950'
+                      : 'bg-amber-300 text-zinc-950'
                     }`}
                 >
                   {activeJob.status}
@@ -868,10 +938,10 @@ export default function StudioPage() {
                     </div>
                     <span
                       className={`shrink-0 rounded border border-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${j.status === 'done'
-                          ? 'bg-emerald-300 text-zinc-950'
-                          : j.status === 'error'
-                            ? 'bg-rose-300 text-zinc-950'
-                            : 'bg-amber-300 text-zinc-950'
+                        ? 'bg-emerald-300 text-zinc-950'
+                        : j.status === 'error'
+                          ? 'bg-rose-300 text-zinc-950'
+                          : 'bg-amber-300 text-zinc-950'
                         }`}
                     >
                       {j.status}
