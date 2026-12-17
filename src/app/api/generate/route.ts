@@ -4,7 +4,7 @@ import {
   getSkill,
   type SkillMeta,
 } from '@/lib/skills';
-import { generateProceduralScene } from '@/lib/customScene';
+import { buildCaptionsForPrompt, generateProceduralScene } from '@/lib/customScene';
 
 interface GenerateBody {
   prompt?: string;
@@ -108,6 +108,9 @@ Return ONLY valid JSON:
       subtitle: String(parsed.subtitle || ''),
       duration: Number(parsed.duration || 5.0),
       accent: String(parsed.accent || '#8b5cf6'),
+      voiceText: prompt.trim().slice(0, 180),
+      captions: buildCaptionsForPrompt(prompt, Number(parsed.duration || 5.0)),
+      showCaptions: true,
       template: 'template.html',
     },
     html: parsed.html,

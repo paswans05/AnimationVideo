@@ -55,11 +55,29 @@ function splitBeats(prompt: string): [string, string, string] {
   return [words.slice(0, 3).join(' '), words.slice(3, 7).join(' '), ''];
 }
 
+export function buildCaptionsForPrompt(prompt: string, duration = 5.0): Array<[number, number, string]> {
+  const clean = prompt.trim().replace(/\s+/g, ' ');
+  if (!clean) return [];
+  const words = clean.split(' ').filter(Boolean);
+  const chunks: string[] = [];
+  for (let i = 0; i < words.length; i += 4) {
+    chunks.push(words.slice(i, i + 4).join(' '));
+  }
+  const capped = chunks.slice(0, 4);
+  const step = (duration - 0.4) / Math.max(1, capped.length);
+  return capped.map((txt, idx) => [
+    Number((0.2 + idx * step).toFixed(2)),
+    Number((0.2 + (idx + 1) * step).toFixed(2)),
+    txt,
+  ]);
+}
+
 export function generateProceduralScene(prompt: string): CustomSceneResult {
   const seed = hashString(prompt || 'AnimationVideo');
   const { theme, bg1, bg2, accent, accent2 } = detectTheme(prompt);
   const [beat1, beat2, beat3] = splitBeats(prompt);
   const duration = 5.0;
+  const captions = buildCaptionsForPrompt(prompt, duration);
 
   const spec: Record<string, unknown> = {
     title: beat1 || prompt.slice(0, 32),
@@ -69,6 +87,9 @@ export function generateProceduralScene(prompt: string): CustomSceneResult {
     accent2,
     theme,
     seed,
+    voiceText: prompt.trim().slice(0, 180),
+    captions,
+    showCaptions: true,
     template: 'template.html',
   };
 
@@ -485,11 +506,42 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
     ctx.restore();
   }
 
+  function drawCaptions(t) {
+    if (SPEC.showCaptions === false) return;
+    const caps = Array.isArray(SPEC.captions) ? SPEC.captions : [];
+    const active = caps.find((c) => t >= c[0] && t <= c[1]);
+    if (!active) return;
+    const text = String(active[2] || '');
+    if (!text) return;
+    const pop = 1 - Math.pow(1 - Math.max(0, Math.min(1, (t - active[0]) / 0.16)), 3);
+
+    ctx.save();
+    ctx.font = '700 36px Poppins, sans-serif';
+    const tw = Math.min(860, ctx.measureText(text).width + 64);
+    const th = 76;
+    const cx = 540, cy = 1350 + (1 - pop) * 16;
+    ctx.globalAlpha = pop;
+
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.9)';
+    ctx.strokeStyle = '${accent}';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(cx - tw / 2, cy, tw, th, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, cx, cy + 50, 820);
+    ctx.restore();
+  }
+
   function draw(t) {
     const p = Math.max(0, Math.min(1, t / DUR));
     drawBackground(t);
     drawThemeScene(t, p);
     drawHud(t);
+    drawCaptions(t);
   }
 
   const tl = gsap.timeline({ paused: true });

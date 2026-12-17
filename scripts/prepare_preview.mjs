@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import { SKILL_META, SKILLS_DIR, checkSetup, computeDuration, loadSpec, prepare } from './anim.mjs';
-import { generateAudioWav } from './audio.mjs';
+import { generateTrackWithVoiceover } from './voiceover.mjs';
 
 const args = process.argv.slice(2);
 if (args.length !== 3) {
@@ -32,10 +32,12 @@ if (!fs.existsSync(templatePath)) {
 checkSetup(three);
 prepare(templatePath, spec, dur, outDir, three);
 const audioPreset = String(spec.audio || 'auto');
-const hasAudio = generateAudioWav(path.join(outDir, 'audio.wav'), {
+const hasAudio = generateTrackWithVoiceover(path.join(outDir, 'audio.wav'), {
   duration: dur,
   preset: audioPreset,
   skillId,
   theme: String(spec.theme || 'abstract'),
+  voice: String(spec.voice || 'none'),
+  voiceText: String(spec.voiceText || ''),
 });
 console.log(JSON.stringify({ ok: true, duration: dur, three, hasAudio }));

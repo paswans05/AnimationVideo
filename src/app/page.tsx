@@ -8,6 +8,7 @@ import {
   Film,
   KeyRound,
   Loader2,
+  Mic,
   Play,
   RefreshCw,
   Sparkles,
@@ -63,6 +64,9 @@ export default function StudioPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewAudioUrl, setPreviewAudioUrl] = useState<string | null>(null);
   const [audioPreset, setAudioPreset] = useState<string>('auto');
+  const [voice, setVoice] = useState<string>('en-US-GuyNeural');
+  const [voiceText, setVoiceText] = useState<string>(CUSTOM_SKILL_META.examplePrompt);
+  const [showCaptions, setShowCaptions] = useState<boolean>(true);
   const [muted, setMuted] = useState<boolean>(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
@@ -112,7 +116,15 @@ export default function StudioPage() {
   };
 
   const refreshPreview = useCallback(
-    async (skillId: string, nextSpec: Record<string, unknown>, htmlOverride?: string | null, audioOverride?: string) => {
+    async (
+      skillId: string,
+      nextSpec: Record<string, unknown>,
+      htmlOverride?: string | null,
+      audioOverride?: string,
+      voiceOverride?: string,
+      captionsOverride?: boolean,
+      voiceTextOverride?: string
+    ) => {
       setPreviewLoading(true);
       setErrorMsg(null);
       try {
@@ -121,7 +133,13 @@ export default function StudioPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             skillId,
-            spec: { ...nextSpec, audio: audioOverride ?? audioPreset },
+            spec: {
+              ...nextSpec,
+              audio: audioOverride ?? audioPreset,
+              voice: voiceOverride ?? voice,
+              voiceText: voiceTextOverride ?? (typeof nextSpec.voiceText === 'string' ? nextSpec.voiceText : voiceText),
+              showCaptions: captionsOverride ?? showCaptions,
+            },
             customHtml: skillId === 'custom' ? htmlOverride : undefined,
           }),
         });
@@ -140,7 +158,7 @@ export default function StudioPage() {
         setPreviewLoading(false);
       }
     },
-    [audioPreset]
+    [audioPreset, showCaptions, voice, voiceText]
   );
 
   const generateFromPrompt = useCallback(
@@ -164,6 +182,9 @@ export default function StudioPage() {
         }
         setActiveSkillId(data.skillId);
         setSpec(data.spec);
+        if (typeof data.spec?.voiceText === 'string') {
+          setVoiceText(data.spec.voiceText);
+        }
         setCustomHtml(data.customHtml ?? null);
         setGenMode(data.mode);
         setLastGeneratedPrompt(promptText.trim());
@@ -321,7 +342,7 @@ export default function StudioPage() {
         body: JSON.stringify({
           skillId: renderSkillId,
           prompt,
-          spec: { ...renderSpec, audio: audioPreset },
+          spec: { ...renderSpec, audio: audioPreset, voice, voiceText, showCaptions },
           customHtml: renderSkillId === 'custom' ? renderHtml : undefined,
         }),
       });
@@ -524,40 +545,61 @@ export default function StudioPage() {
             </div>
           )}
 
-          {/* Audio Soundtrack Selector */}
+          {/* Voiceover & Captions */}
           <div className={BRUTAL_CARD}>
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-sm font-bold text-zinc-950">
-                <Volume2 className="h-4 w-4 text-amber-600" />
-                Audio Soundtrack
+                <Mic className="h-4 w-4 text-amber-600" />
+                Human Voiceover &amp; Captions
               </span>
-              <span className="font-mono text-[11px] text-zinc-500">Synced in Preview &amp; MP4</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showCaptions;
+                  setShowCaptions(next);
+                  refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
+                }}
+                className={`rounded-md border-2 border-zinc-900 px-2.5 py-1 font-mono text-[11px] font-bold transition ${
+                  showCaptions ? 'bg-amber-300 text-zinc-950' : 'bg-white text-zinc-600'
+                }`}
+              >
+                Captions: {showCaptions ? 'ON' : 'OFF'}
+              </button>
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {[
-                { id: 'auto', label: 'Auto' },
-                { id: 'ambient', label: 'Ambient' },
-                { id: 'electronic', label: 'Electronic' },
-                { id: 'cinematic', label: 'Cinematic' },
-                { id: 'retro', label: 'Retro' },
-                { id: 'none', label: 'Mute' },
-              ].map((opt) => (
+                { id: 'en-US-GuyNeural', label: 'Guy (US)' },
+                { id: 'en-US-JennyNeural', label: 'Jenny (US)' },
+                { id: 'en-IN-PrabhatNeural', label: 'Prabhat (IN)' },
+                { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)' },
+                { id: 'none', label: 'No Voice' },
+              ].map((v) => (
                 <button
-                  key={opt.id}
+                  key={v.id}
                   type="button"
                   onClick={() => {
-                    setAudioPreset(opt.id);
-                    refreshPreview(activeSkillId, spec, customHtml, opt.id);
+                    setVoice(v.id);
+                    refreshPreview(activeSkillId, spec, customHtml, audioPreset, v.id, showCaptions, voiceText);
                   }}
-                  className={`rounded-lg border-2 border-zinc-900 px-2.5 py-2 font-mono text-xs font-bold transition ${audioPreset === opt.id
+                  className={`rounded-lg border-2 border-zinc-900 px-2 py-1.5 font-mono text-[11px] font-bold transition ${
+                    voice === v.id
                       ? 'bg-amber-300 text-zinc-950 shadow-[2px_2px_0px_0px_#18181B]'
                       : 'bg-[#FFFDF7] text-zinc-700 hover:bg-amber-100'
-                    }`}
+                  }`}
                 >
-                  {opt.label}
+                  {v.label}
                 </button>
               ))}
             </div>
+            {voice !== 'none' && (
+              <input
+                type="text"
+                value={voiceText}
+                onChange={(e) => setVoiceText(e.target.value)}
+                placeholder="Narration script for voiceover..."
+                className="mt-3 w-full rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-3 py-2 font-mono text-xs text-zinc-950 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+            )}
           </div>
 
           {/* Optional Custom Scene HTML Code Editor */}

@@ -11,7 +11,7 @@ import {
   prepare,
   renderVideo,
 } from './anim.mjs';
-import { generateAudioWav } from './audio.mjs';
+import { generateTrackWithVoiceover } from './voiceover.mjs';
 
 const args = process.argv.slice(2);
 if (args.length < 2) {
@@ -52,11 +52,13 @@ prepare(templatePath, spec, dur, workDir, three);
 
 const audioPreset = String(spec.audio || 'auto');
 const audioPath = path.join(workDir, 'audio.wav');
-const hasAudio = generateAudioWav(audioPath, {
+const hasAudio = generateTrackWithVoiceover(audioPath, {
   duration: dur,
   preset: audioPreset,
   skillId,
   theme: String(spec.theme || 'abstract'),
+  voice: String(spec.voice || 'none'),
+  voiceText: String(spec.voiceText || ''),
 });
 
 if (hasAudio) {
