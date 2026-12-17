@@ -12,7 +12,6 @@ import {
   Loader2,
   Mic,
   Play,
-  RefreshCw,
   Sparkles,
   Trash2,
   Volume2,
@@ -51,7 +50,7 @@ const BRUTAL_BTN =
   'inline-flex items-center justify-center gap-2 rounded-lg border-2 border-zinc-900 font-semibold transition-all shadow-[3px_3px_0px_0px_#18181B] hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[4px_4px_0px_0px_#18181B] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none';
 
 export default function StudioPage() {
-  const [prompt, setPrompt] = useState(CUSTOM_SKILL_META.examplePrompt);
+  const [prompt, setPrompt] = useState('');
   const [lastGeneratedPrompt, setLastGeneratedPrompt] = useState<string>('');
   const [activeSkillId, setActiveSkillId] = useState<string>('custom');
   const [spec, setSpec] = useState<Record<string, unknown>>(() => structuredClone(CUSTOM_SKILL_META.defaults));
@@ -79,7 +78,7 @@ export default function StudioPage() {
   const [previewAudioUrl, setPreviewAudioUrl] = useState<string | null>(null);
   const [audioPreset, setAudioPreset] = useState<string>('auto');
   const [voice, setVoice] = useState<string>('en-US-GuyNeural');
-  const [voiceText, setVoiceText] = useState<string>(CUSTOM_SKILL_META.examplePrompt);
+  const [voiceText, setVoiceText] = useState<string>('');
   const [showCaptions, setShowCaptions] = useState<boolean>(true);
   const [muted, setMuted] = useState<boolean>(false);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -97,6 +96,8 @@ export default function StudioPage() {
   const modelMenuRef = useRef<HTMLDivElement | null>(null);
   const durationMenuRef = useRef<HTMLDivElement | null>(null);
   const voiceMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const isBusy = generating || previewLoading || activeJob?.status === 'running';
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -266,11 +267,6 @@ export default function StudioPage() {
     },
     [refreshPreview, selectedModel, videoDuration]
   );
-
-  useEffect(() => {
-    generateFromPrompt(CUSTOM_SKILL_META.examplePrompt, 'custom');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleBrowserExport = async (renderSkillId: string, renderSpec: Record<string, unknown>) => {
     setStageTab('preview');
@@ -564,8 +560,9 @@ export default function StudioPage() {
             )}
             <button
               type="button"
+              disabled={isBusy}
               onClick={() => setShowKeyModal(true)}
-              className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-3 font-mono text-xs font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100"
+              className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-3 font-mono text-xs font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0 text-amber-600" />
               {hasGeminiKey ? 'Gemini Key Set' : 'Set Gemini Key'}
@@ -598,12 +595,13 @@ export default function StudioPage() {
                   <button
                     key={qp.label}
                     type="button"
+                    disabled={isBusy}
                     onClick={() => {
                       setPrompt(qp.text);
                       setHasClickedGenerate(true);
                       generateFromPrompt(qp.text, 'custom');
                     }}
-                    className="rounded-md border-2 border-zinc-900 bg-amber-100 px-2.5 py-1 font-mono text-[11px] font-semibold text-zinc-900 transition hover:bg-amber-200"
+                    className="rounded-md border-2 border-zinc-900 bg-amber-100 px-2.5 py-1 font-mono text-[11px] font-semibold text-zinc-900 transition hover:bg-amber-200 disabled:pointer-events-none disabled:opacity-50"
                   >
                     {qp.label}
                   </button>
@@ -614,6 +612,7 @@ export default function StudioPage() {
                 <div ref={durationMenuRef} className="relative">
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => setDurationMenuOpen((v) => !v)}
                     className={`${BRUTAL_BTN} h-10 bg-[#FFFDF7] px-3.5 text-xs text-zinc-950 hover:bg-amber-100`}
                   >
@@ -659,6 +658,7 @@ export default function StudioPage() {
                   <div ref={modelMenuRef} className="relative">
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() => !modelsLoading && geminiModels.length > 0 && setModelMenuOpen((v) => !v)}
                       className={`${BRUTAL_BTN} h-10 bg-[#FFFDF7] px-3.5 text-xs text-zinc-950 hover:bg-amber-100`}
                     >
@@ -715,7 +715,7 @@ export default function StudioPage() {
                     setHasClickedGenerate(true);
                     generateFromPrompt(prompt, 'custom');
                   }}
-                  disabled={generating || !prompt.trim()}
+                  disabled={isBusy || !prompt.trim()}
                   className={`${BRUTAL_BTN} h-10 bg-amber-400 px-4 text-xs text-zinc-950 hover:bg-amber-300`}
                 >
                   {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
@@ -736,12 +736,13 @@ export default function StudioPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => {
                       const next = !showCaptions;
                       setShowCaptions(next);
                       refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
                     }}
-                    className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition ${
+                    className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition disabled:pointer-events-none disabled:opacity-50 ${
                       showCaptions ? 'bg-emerald-200 text-zinc-950' : 'bg-zinc-200 text-zinc-700'
                     }`}
                   >
@@ -749,8 +750,9 @@ export default function StudioPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => setBreakdownCollapsed((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-md border-2 border-zinc-900 bg-[#FFFDF7] px-2 py-1 font-mono text-[11px] font-bold text-zinc-950 transition hover:bg-amber-100"
+                    className="inline-flex items-center gap-1 rounded-md border-2 border-zinc-900 bg-[#FFFDF7] px-2 py-1 font-mono text-[11px] font-bold text-zinc-950 transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
                   >
                     {breakdownCollapsed ? (
                       <>
@@ -777,8 +779,9 @@ export default function StudioPage() {
                       <div ref={voiceMenuRef} className="relative">
                         <button
                           type="button"
+                          disabled={isBusy}
                           onClick={() => setVoiceMenuOpen((v) => !v)}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border-2 border-zinc-900 bg-white px-2.5 font-mono text-xs font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border-2 border-zinc-900 bg-white px-2.5 font-mono text-xs font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
                         >
                           <span>
                             {
@@ -898,34 +901,20 @@ export default function StudioPage() {
 
         {/* Right Column: Actions + 9:16 Stage + Logs + History */}
         <section className="space-y-6 lg:col-span-5">
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => refreshPreview(activeSkillId, spec, customHtml)}
-              disabled={previewLoading}
-              className={`${BRUTAL_BTN} flex-1 bg-white px-4 py-2.5 text-xs text-zinc-950 hover:bg-amber-100`}
-            >
-              <RefreshCw className={`h-4 w-4 ${previewLoading ? 'animate-spin' : ''}`} />
-              Update Live Preview
-            </button>
-
+          {/* Single Generate Button */}
+          <div>
             <button
               type="button"
               onClick={handleRenderMp4}
-              disabled={activeJob?.status === 'running'}
-              className={`${BRUTAL_BTN} flex-1 bg-emerald-400 px-4 py-2.5 text-xs text-zinc-950 hover:bg-emerald-300`}
+              disabled={isBusy || !prompt.trim()}
+              className={`${BRUTAL_BTN} w-full bg-emerald-400 px-5 py-3 text-sm text-zinc-950 hover:bg-emerald-300`}
             >
-              {activeJob?.status === 'running' ? (
+              {isBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Film className="h-4 w-4" />
               )}
-              {activeJob?.status === 'running'
-                ? 'Rendering...'
-                : serverRender
-                  ? 'Render MP4 Video'
-                  : 'Export Video'}
+              {isBusy ? 'Generating...' : 'Generate'}
             </button>
           </div>
 
@@ -935,8 +924,9 @@ export default function StudioPage() {
               <div className="inline-flex rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] p-1">
                 <button
                   type="button"
+                  disabled={isBusy}
                   onClick={() => setStageTab('preview')}
-                  className={`rounded-md px-3 py-1.5 font-mono text-xs font-bold transition ${stageTab === 'preview' ? 'bg-amber-300 text-zinc-950' : 'text-zinc-600 hover:text-zinc-950'
+                  className={`rounded-md px-3 py-1.5 font-mono text-xs font-bold transition disabled:pointer-events-none disabled:opacity-40 ${stageTab === 'preview' ? 'bg-amber-300 text-zinc-950' : 'text-zinc-600 hover:text-zinc-950'
                     }`}
                 >
                   Preview
@@ -944,8 +934,8 @@ export default function StudioPage() {
                 <button
                   type="button"
                   onClick={() => setStageTab('video')}
-                  disabled={!activeJob?.videoUrl}
-                  className={`rounded-md px-3 py-1.5 font-mono text-xs font-bold transition disabled:opacity-40 ${stageTab === 'video' ? 'bg-amber-300 text-zinc-950' : 'text-zinc-600 hover:text-zinc-950'
+                  disabled={isBusy || !activeJob?.videoUrl}
+                  className={`rounded-md px-3 py-1.5 font-mono text-xs font-bold transition disabled:pointer-events-none disabled:opacity-40 ${stageTab === 'video' ? 'bg-amber-300 text-zinc-950' : 'text-zinc-600 hover:text-zinc-950'
                     }`}
                 >
                   MP4 Video
@@ -953,8 +943,8 @@ export default function StudioPage() {
                 <button
                   type="button"
                   onClick={() => setStageTab('sheet')}
-                  disabled={!activeJob?.sheetUrl}
-                  className={`rounded-md px-3 py-1.5 font-mono text-xs font-bold transition disabled:opacity-40 ${stageTab === 'sheet' ? 'bg-amber-300 text-zinc-950' : 'text-zinc-600 hover:text-zinc-950'
+                  disabled={isBusy || !activeJob?.sheetUrl}
+                  className={`rounded-md px-3 py-1.5 font-mono text-xs font-bold transition disabled:pointer-events-none disabled:opacity-40 ${stageTab === 'sheet' ? 'bg-amber-300 text-zinc-950' : 'text-zinc-600 hover:text-zinc-950'
                     }`}
                 >
                   Sheet
@@ -966,12 +956,13 @@ export default function StudioPage() {
                   {previewAudioUrl && (
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() => {
                         const next = !muted;
                         setMuted(next);
                         if (audioRef.current) audioRef.current.muted = next;
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-1 font-mono text-xs font-bold text-zinc-900 hover:bg-amber-100"
+                      className="inline-flex items-center gap-1 rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-1 font-mono text-xs font-bold text-zinc-900 hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
                     >
                       {muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
                       {muted ? 'Muted' : 'Sound'}
@@ -979,6 +970,7 @@ export default function StudioPage() {
                   )}
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => {
                       iframeRef.current?.contentWindow?.postMessage('play', '*');
                       if (audioRef.current) {
@@ -986,7 +978,7 @@ export default function StudioPage() {
                         audioRef.current.play().catch(() => { });
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border-2 border-zinc-900 bg-amber-300 px-2.5 py-1 font-mono text-xs font-bold text-zinc-950 hover:bg-amber-200"
+                    className="inline-flex items-center gap-1 rounded-lg border-2 border-zinc-900 bg-amber-300 px-2.5 py-1 font-mono text-xs font-bold text-zinc-950 hover:bg-amber-200 disabled:pointer-events-none disabled:opacity-50"
                   >
                     <Play className="h-3 w-3" /> Play
                   </button>
@@ -1031,7 +1023,11 @@ export default function StudioPage() {
                     />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#FFFDF7] p-6 text-center">
-                      <Loader2 className="h-7 w-7 animate-spin text-amber-500" />
+                      {previewLoading ? (
+                        <Loader2 className="h-7 w-7 animate-spin text-amber-500" />
+                      ) : (
+                        <Sparkles className="h-7 w-7 text-amber-500" />
+                      )}
                       <p className="font-mono text-xs font-bold text-zinc-900">
                         {previewLoading ? 'Building Live Preview...' : 'Enter a prompt & click Generate Scene'}
                       </p>
@@ -1097,8 +1093,9 @@ export default function StudioPage() {
                 </h3>
                 <button
                   type="button"
+                  disabled={isBusy}
                   onClick={handleClearJobs}
-                  className="inline-flex items-center gap-1 rounded-md border-2 border-zinc-900 bg-rose-100 px-2 py-1 font-mono text-[11px] font-bold text-zinc-950 transition hover:bg-rose-200"
+                  className="inline-flex items-center gap-1 rounded-md border-2 border-zinc-900 bg-rose-100 px-2 py-1 font-mono text-[11px] font-bold text-zinc-950 transition hover:bg-rose-200 disabled:pointer-events-none disabled:opacity-50"
                 >
                   <Trash2 className="h-3 w-3" /> Clear
                 </button>
@@ -1108,13 +1105,14 @@ export default function StudioPage() {
                   <button
                     key={j.id}
                     type="button"
+                    disabled={isBusy}
                     onClick={() => {
                       setActiveJob(j);
                       setActiveSkillId(j.skillId);
                       setSpec(j.spec);
                       if (j.videoUrl) setStageTab('video');
                     }}
-                    className="flex w-full items-center justify-between rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-3 py-2 text-left text-xs transition hover:bg-amber-100"
+                    className="flex w-full items-center justify-between rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-3 py-2 text-left text-xs transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
                   >
                     <div className="min-w-0 pr-2">
                       <span className="font-mono font-bold text-zinc-950">{j.skillId}</span>
