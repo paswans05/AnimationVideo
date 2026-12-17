@@ -506,9 +506,9 @@ export default function StudioPage() {
   ];
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#FFFDF7] text-zinc-950">
-      {/* Header (Gitingest-style clean neo-brutalist bar) */}
-      <header className="sticky top-0 z-20 border-b-2 border-zinc-900 bg-[#FFFDF7]/95 backdrop-blur">
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#FFFDF7] text-zinc-950">
+      {/* Header (Fixed at top) */}
+      <header className="fixed inset-x-0 top-0 z-40 border-b-2 border-zinc-900 bg-[#FFFDF7]/95 backdrop-blur">
         <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
           <div className="flex items-center">
             <Link href="/" className="inline-flex items-center text-xl font-extrabold tracking-tight text-zinc-950 sm:text-2xl">
@@ -516,9 +516,9 @@ export default function StudioPage() {
                 Animation<span className="text-amber-500">Video</span>
               </span>
             </Link>
-          </div>
+    </div>
 
-          <nav className="order-3 flex w-full items-center justify-center gap-2 md:order-2 md:w-auto md:absolute md:left-1/2 md:-translate-x-1/2">
+          <nav className="order-3 flex w-full items-center justify-center gap-2 md:order-2 md:w-auto lg:absolute lg:left-1/2 lg:-translate-x-1/2">
             <Link
               href="/"
               className="inline-flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-amber-300 px-3 font-mono text-xs font-bold uppercase text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] sm:h-9 sm:flex-none sm:px-3.5"
@@ -568,12 +568,12 @@ export default function StudioPage() {
               <span className="sm:hidden">{hasGeminiKey ? 'Key Set' : 'API Key'}</span>
               <span className="hidden sm:inline">{hasGeminiKey ? 'Gemini Key Set' : 'Set Gemini Key'}</span>
             </button>
-          </div>
-        </div>
+    </div>
+    </div>
       </header>
 
       {/* Main Workspace */}
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-3 py-5 sm:gap-6 sm:px-6 sm:py-8 lg:grid-cols-12">
+      <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-5 px-3 pb-5 pt-28 sm:gap-6 sm:px-6 sm:pb-8 md:pt-24 lg:grid-cols-12">
         {/* Left Column: Prompt, Audio & Actions */}
         <section className="space-y-6 lg:col-span-7">
           {/* Prompt Box */}
@@ -607,7 +607,7 @@ export default function StudioPage() {
                     {qp.label}
                   </button>
                 ))}
-              </div>
+    </div>
 
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <div ref={durationMenuRef} className="relative">
@@ -650,9 +650,9 @@ export default function StudioPage() {
                           </button>
                         );
                       })}
-                    </div>
+    </div>
                   )}
-                </div>
+    </div>
 
                 {hasGeminiKey && (
                   <div ref={modelMenuRef} className="relative">
@@ -703,9 +703,9 @@ export default function StudioPage() {
                             </button>
                           );
                         })}
-                      </div>
+    </div>
                     )}
-                  </div>
+    </div>
                 )}
 
                 <button
@@ -720,9 +720,9 @@ export default function StudioPage() {
                   {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                   {generating ? 'Generating...' : 'Generate Scene'}
                 </button>
-              </div>
-            </div>
-          </div>
+    </div>
+    </div>
+    </div>
 
           {/* Second-by-Second Scene, Audio & Caption Breakdown (shown right below Generate Scene) */}
           {hasClickedGenerate && timeline.length > 0 && (
@@ -762,8 +762,8 @@ export default function StudioPage() {
                       </>
                     )}
                   </button>
-                </div>
-              </div>
+    </div>
+    </div>
               {!breakdownCollapsed && (
                 <div className="mt-3 space-y-3">
                   {/* Human Voiceover Selector & Script */}
@@ -825,11 +825,11 @@ export default function StudioPage() {
                                 </button>
                               );
                             })}
-                          </div>
+    </div>
                         )}
-                      </div>
-                    </div>
-                  </div>
+    </div>
+    </div>
+    </div>
 
                   {/* Second-by-Second Beats */}
                   <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
@@ -843,7 +843,7 @@ export default function StudioPage() {
                             {beat.range}
                           </span>
                           <span className="text-[10px] font-bold uppercase text-zinc-500">Beat {idx + 1}</span>
-                        </div>
+    </div>
 
                         <div className="space-y-2">
                           <div className="flex items-start gap-2">
@@ -851,7 +851,7 @@ export default function StudioPage() {
                               Scene
                             </span>
                             <span className="text-zinc-800">{beat.scene}</span>
-                          </div>
+    </div>
 
                           <div className="flex items-start gap-2">
                             <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-emerald-200 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
@@ -862,7 +862,7 @@ export default function StudioPage() {
                                 ? 'Background synth only (Voice OFF)'
                                 : `${voice.replace('en-US-', '').replace('en-IN-', '')} · ${beat.audio}`}
                             </span>
-                          </div>
+    </div>
 
                           <div className="flex items-start gap-2">
                             <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-sky-200 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
@@ -876,21 +876,21 @@ export default function StudioPage() {
                             >
                               {beat.caption}
                             </span>
-                          </div>
-                        </div>
-                      </div>
+    </div>
+    </div>
+    </div>
                     ))}
-                  </div>
-                </div>
+    </div>
+    </div>
               )}
-            </div>
+    </div>
           )}
 
           {/* Error Banner */}
           {errorMsg && (
             <div className="rounded-xl border-2 border-zinc-900 bg-rose-100 px-4 py-3 font-mono text-xs font-medium text-rose-950 shadow-[3px_3px_0px_0px_#18181B]">
               {errorMsg}
-            </div>
+    </div>
           )}
 
         </section>
@@ -912,7 +912,7 @@ export default function StudioPage() {
               )}
               {isBusy ? 'Generating...' : 'Generate'}
             </button>
-          </div>
+    </div>
 
           <div className={BRUTAL_CARD}>
             {/* Stage Tabs */}
@@ -945,7 +945,7 @@ export default function StudioPage() {
                 >
                   Sheet
                 </button>
-              </div>
+    </div>
 
               {stageTab === 'preview' && previewHtml && (
                 <div className="flex items-center gap-1.5">
@@ -978,7 +978,7 @@ export default function StudioPage() {
                   >
                     <Play className="h-3 w-3" /> Play
                   </button>
-                </div>
+    </div>
               )}
 
               {stageTab === 'video' && activeJob?.videoUrl && (
@@ -990,7 +990,7 @@ export default function StudioPage() {
                   <Download className="h-3 w-3" /> Download MP4
                 </a>
               )}
-            </div>
+    </div>
 
             {/* 9:16 Vertical Stage */}
             <div className="flex justify-center">
@@ -1026,9 +1026,9 @@ export default function StudioPage() {
                       <p className="font-mono text-xs font-bold text-zinc-900">
                         {previewLoading ? 'Building Live Preview...' : 'Enter a prompt & click Generate Scene'}
                       </p>
-                    </div>
+    </div>
                   )}
-                </div>
+    </div>
               )}
 
               {stageTab === 'video' && activeJob?.videoUrl && (
@@ -1039,7 +1039,7 @@ export default function StudioPage() {
                     controls
                     className="h-full w-full object-contain"
                   />
-                </div>
+    </div>
               )}
 
               {stageTab === 'sheet' && activeJob?.sheetUrl && (
@@ -1049,10 +1049,10 @@ export default function StudioPage() {
                   <p className="mt-2 text-center font-mono text-[11px] text-zinc-300">
                     Red frame marks Instagram Reels safe area
                   </p>
-                </div>
+    </div>
               )}
-            </div>
-          </div>
+    </div>
+    </div>
 
           {/* Render Logs */}
           {activeJob && (
@@ -1071,11 +1071,11 @@ export default function StudioPage() {
                 >
                   {activeJob.status}
                 </span>
-              </div>
+    </div>
               <pre className="max-h-36 overflow-y-auto rounded-lg border-2 border-zinc-900 bg-zinc-950 p-2.5 font-mono text-[11px] text-amber-200">
                 {activeJob.logs}
               </pre>
-            </div>
+    </div>
           )}
 
           {/* Recent Renders */}
@@ -1093,7 +1093,7 @@ export default function StudioPage() {
                 >
                   <Trash2 className="h-3 w-3" /> Clear
                 </button>
-              </div>
+    </div>
               <div className="space-y-2">
                 {recentJobs.slice(0, 6).map((j) => (
                   <button
@@ -1111,7 +1111,7 @@ export default function StudioPage() {
                     <div className="min-w-0 pr-2">
                       <span className="font-mono font-bold text-zinc-950">{j.skillId}</span>
                       <p className="truncate text-[11px] text-zinc-600">{j.prompt || 'Custom spec'}</p>
-                    </div>
+    </div>
                     <span
                       className={`shrink-0 rounded border border-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${j.status === 'done'
                         ? 'bg-emerald-300 text-zinc-950'
@@ -1124,8 +1124,8 @@ export default function StudioPage() {
                     </span>
                   </button>
                 ))}
-              </div>
-            </div>
+    </div>
+    </div>
           )}
         </section>
       </main>
@@ -1143,7 +1143,7 @@ export default function StudioPage() {
               >
                 <X className="h-4 w-4" />
               </button>
-            </div>
+    </div>
             <p className="mb-3 text-xs text-zinc-600">
               Add your Gemini API key so AI writes a custom HTML5 + GSAP animated scene for every prompt.
               Without a key, the studio uses its built-in procedural scene engine.
@@ -1152,7 +1152,7 @@ export default function StudioPage() {
               <div className="mb-3 flex items-center justify-between rounded-lg border-2 border-zinc-900 bg-emerald-100 px-3 py-2 font-mono text-xs text-zinc-950">
                 <span className="font-bold">Saved Token:</span>
                 <span>{maskedGeminiKey}</span>
-              </div>
+    </div>
             )}
             <input
               type="password"
@@ -1179,10 +1179,48 @@ export default function StudioPage() {
               >
                 Save Key
               </button>
-            </div>
-          </div>
-        </div>
+    </div>
+    </div>
+    </div>
       )}
+      {/* Footer */}
+      <footer className="mt-auto border-t-2 border-zinc-900 bg-[#FFFDF7]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 font-mono text-xs font-bold text-zinc-800 sm:px-6">
+          <div className="flex flex-wrap items-center gap-5">
+            <Link href="/" className="inline-flex items-center gap-1.5 transition hover:text-amber-600">
+              <Film className="h-4 w-4" />
+              <span>Studio</span>
+            </Link>
+            <Link href="/overlay" className="inline-flex items-center gap-1.5 transition hover:text-amber-600">
+              <Sparkles className="h-4 w-4" />
+              <span>Overlay</span>
+            </Link>
+            <a
+              href="https://github.com/paswans05/AnimationVideo"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 transition hover:text-amber-600"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+              </svg>
+              <span>GitHub</span>
+            </a>
+            <a
+              href="https://github.com/paswans05/AnimationVideo/blob/main/CHANGELOG.md"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 transition hover:text-amber-600"
+            >
+              <Clock className="h-4 w-4" />
+              <span>Changelog</span>
+            </a>
+          </div>
+          <span className="text-[11px] font-medium text-zinc-600">
+            © 2026 AnimationVideo · MIT License (Sanjay Paswan)
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }
