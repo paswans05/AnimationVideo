@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import OpenAI from 'openai';
 import {
   fallbackGenerateSpec,
   getSkill,
@@ -25,14 +26,15 @@ interface GenerateBody {
 function formatShortError(provider: string, status: number, errText: string): string {
   if (status === 429) return `${provider} quota exceeded (429). Try another model.`;
   if (status === 503) return `${provider} model busy (503). Retry or switch model.`;
-  if (status === 404 || status === 410) return `${provider} model unavailable (${status}). Pick another model.`;
+  if (status === 404) return `${provider} model unavailable (404). Pick another model.`;
   if (status === 401 || status === 403) return `Invalid ${provider} API key.`;
   try {
     const parsedErr = JSON.parse(errText);
     const msg = String(parsedErr?.error?.message || parsedErr?.detail || '').split('.')[0].trim();
-    if (msg) return `${provider} (${status}): ${msg.slice(0, 80)}`;
+    if (msg) return `${provider} (${status}): ${msg.slice(0, 90)}`;
   } catch {
-    // ignore
+    const cleanText = errText.replace(/^\d{3}\s+/, '').split('.')[0].trim();
+    if (cleanText) return `${provider} (${status}): ${cleanText.slice(0, 90)}`;
   }
   return `${provider} error (${status}).`;
 }
@@ -44,7 +46,7 @@ function sanitizeGeminiModel(model?: string): string {
 
 function sanitizeNvidiaModel(model?: string): string {
   const m = (model || '').trim();
-  return /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(m) ? m : 'meta/llama-3.3-70b-instruct';
+  return /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(m) ? m : 'qwen/qwen4-35b-a3b';
 }
 
 function buildCustomSceneInstruction(targetDuration: number): string {
@@ -94,17 +96,76 @@ Return ONLY valid JSON:
 }`;
 }
 
+function escapeControlCharsInJsonStrings(input: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (escaped) {
+      out += ch;
+      escaped = false;
+      continue;
+    }
+    if (inString && ch === '\\') {
+      out += ch;
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      out += ch;
+      continue;
+    }
+    if (inString) {
+      const code = ch.charCodeAt(0);
+      if (ch === '\n') {
+        out += '\\n';
+        continue;
+      }
+      if (ch === '\r') {
+        out += '\\r';
+        continue;
+      }
+      if (ch === '\t') {
+        out += '\\t';
+        continue;
+      }
+      if (code < 0x20) {
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function safeParseJsonObject(rawText: string): Record<string, unknown> | null {
+  let cleaned = rawText
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+  }
+
+  try {
+    return JSON.parse(cleaned) as Record<string, unknown>;
+  } catch {
+    return JSON.parse(escapeControlCharsInJsonStrings(cleaned)) as Record<string, unknown>;
+  }
+}
+
 function parseCustomSceneResponse(
   rawText: string,
   prompt: string,
   targetDuration: number
 ): { spec: Record<string, unknown>; html: string; timeline: TimelineBeat[] } | null {
-  const cleaned = rawText
-    .replace(/^<think>[\s\S]*?<\/think>/i, '')
-    .replace(/^```json\s*/i, '')
-    .replace(/```\s*$/, '')
-    .trim();
-  const parsed = JSON.parse(cleaned);
+  const parsed = safeParseJsonObject(rawText);
   if (!parsed?.html || typeof parsed.html !== 'string' || !parsed.html.includes('__timelines')) {
     return null;
   }
@@ -230,30 +291,49 @@ async function callNvidiaCustomScene(
   targetDuration: number
 ): Promise<{ spec: Record<string, unknown>; html: string; timeline: TimelineBeat[] } | null> {
   const systemInstruction = buildCustomSceneInstruction(targetDuration);
-  const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: modelId,
-      temperature: 0.75,
-      max_tokens: 4096,
-      messages: [
-        { role: 'system', content: systemInstruction },
-        { role: 'user', content: `User prompt: ${prompt}` },
-      ],
-    }),
+  const openai = new OpenAI({
+    apiKey,
+    baseURL: 'https://integrate.api.nvidia.com/v1',
   });
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(formatShortError('NVIDIA', res.status, errText));
+
+  const baseMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
+    { role: 'system', content: systemInstruction },
+    { role: 'user', content: `User prompt: ${prompt}` },
+  ];
+
+  try {
+    let completion;
+    try {
+      completion = await openai.chat.completions.create({
+        model: modelId,
+        messages: baseMessages,
+        temperature: 0.3,
+        max_tokens: 4096,
+        stream: false,
+      });
+    } catch (firstErr) {
+      if (firstErr instanceof OpenAI.APIError && firstErr.status === 400) {
+        // Retry with minimal params for models that lock temperature/top_p
+        completion = await openai.chat.completions.create({
+          model: modelId,
+          messages: baseMessages,
+          max_tokens: 4096,
+          stream: false,
+        });
+      } else {
+        throw firstErr;
+      }
+    }
+
+    const rawText = completion.choices[0]?.message?.content;
+    if (!rawText) return null;
+    return parseCustomSceneResponse(rawText, prompt, targetDuration);
+  } catch (err) {
+    if (err instanceof OpenAI.APIError) {
+      throw new Error(formatShortError(`NVIDIA [${modelId}]`, err.status ?? 500, err.message));
+    }
+    throw err;
   }
-  const data = await res.json();
-  const rawText = data?.choices?.[0]?.message?.content;
-  if (!rawText) return null;
-  return parseCustomSceneResponse(rawText, prompt, targetDuration);
 }
 
 export async function POST(req: NextRequest) {

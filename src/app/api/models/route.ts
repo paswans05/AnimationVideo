@@ -16,10 +16,11 @@ const GEMINI_PREFERRED = [
 ];
 
 const NVIDIA_CURATED: ModelOption[] = [
-  { id: 'meta/llama-3.3-70b-instruct', provider: 'nvidia', displayName: 'Llama 3.3 70B', badge: 'NVIDIA Free' },
-  { id: 'meta/llama-3.1-8b-instruct', provider: 'nvidia', displayName: 'Llama 3.1 8B', badge: 'NVIDIA Free' },
-  { id: 'qwen/qwen2.5-coder-32b-instruct', provider: 'nvidia', displayName: 'Qwen 2.5 Coder 32B', badge: 'NVIDIA Free' },
-  { id: 'deepseek-ai/deepseek-r1', provider: 'nvidia', displayName: 'DeepSeek R1', badge: 'NVIDIA Free' },
+  { id: 'qwen/qwen4-35b-a3b', provider: 'nvidia', displayName: 'Qwen 4 35B', badge: 'NVIDIA Free' },
+  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', provider: 'nvidia', displayName: 'Nemotron 3.5 Lightning', badge: 'NVIDIA Free' },
+  { id: 'google/gemma-3-12b-it', provider: 'nvidia', displayName: 'Gemma 3 12B', badge: 'NVIDIA Free' },
+  { id: 'minimaxai/minimax-m3.1-flash', provider: 'nvidia', displayName: 'MiniMax M3.1 Flash', badge: 'NVIDIA Free' },
+  { id: 'z-ai/glm-5.3-flash', provider: 'nvidia', displayName: 'GLM 5.3 Flash', badge: 'NVIDIA Free' },
 ];
 
 export async function GET(req: NextRequest) {
@@ -91,11 +92,28 @@ export async function GET(req: NextRequest) {
         const data = await res.json();
         const raw = Array.isArray(data?.data) ? data.data : [];
         const preferredIds = new Set(NVIDIA_CURATED.map((m) => m.id));
-        const liveMatched = raw
-          .filter((m: { id?: string }) => m.id && preferredIds.has(m.id))
-          .map((m: { id: string }) => NVIDIA_CURATED.find((c) => c.id === m.id)!);
+        const liveSet = new Set(raw.map((m: { id?: string }) => m.id).filter(Boolean) as string[]);
+        const liveMatched = NVIDIA_CURATED.filter((c) => liveSet.has(c.id));
 
-        models.push(...(liveMatched.length > 0 ? liveMatched : NVIDIA_CURATED));
+        const extraLive = raw
+          .filter(
+            (m: { id?: string }) =>
+              m.id &&
+              !preferredIds.has(m.id) &&
+              /(flash|it|instruct|coder|pro|ultra|qwen|llama|gemma|deepseek|kimi|glm|nemotron)/i.test(m.id) &&
+              !/embed|guard|safety|rerank|ocr|parse|retriever|translate|whisper|parakeet|riva|deplot|kosmos|neva|vila|paligemma|vision|detector|pii|calibration|decider/i.test(
+                m.id
+              )
+          )
+          .slice(0, 8)
+          .map((m: { id: string }) => ({
+            id: m.id,
+            provider: 'nvidia' as const,
+            displayName: m.id.split('/').pop() || m.id,
+            badge: 'NVIDIA Free',
+          }));
+
+        models.push(...(liveMatched.length > 0 ? liveMatched : NVIDIA_CURATED), ...extraLive);
       } else {
         models.push(...NVIDIA_CURATED);
       }
