@@ -17,78 +17,39 @@ interface GenerateBody {
   prompt?: string;
   skillId?: string;
   apiKey?: string;
+  provider?: 'gemini' | 'nvidia';
   model?: string;
   duration?: number;
 }
 
-function formatShortGeminiError(status: number, errText: string): string {
-  if (status === 429) return 'Quota exceeded (429). Try another model.';
-  if (status === 503) return 'Model busy (503). Retry or switch model.';
-  if (status === 404) return 'Model unavailable (404). Pick another model.';
-  if (status === 401 || status === 403) return 'Invalid Gemini API key.';
+function formatShortError(provider: string, status: number, errText: string): string {
+  if (status === 429) return `${provider} quota exceeded (429). Try another model.`;
+  if (status === 503) return `${provider} model busy (503). Retry or switch model.`;
+  if (status === 404 || status === 410) return `${provider} model unavailable (${status}). Pick another model.`;
+  if (status === 401 || status === 403) return `Invalid ${provider} API key.`;
   try {
     const parsedErr = JSON.parse(errText);
-    const msg = String(parsedErr?.error?.message || '').split('.')[0].trim();
-    if (msg) return `Gemini (${status}): ${msg.slice(0, 80)}`;
+    const msg = String(parsedErr?.error?.message || parsedErr?.detail || '').split('.')[0].trim();
+    if (msg) return `${provider} (${status}): ${msg.slice(0, 80)}`;
   } catch {
     // ignore
   }
-  return `Gemini error (${status}).`;
+  return `${provider} error (${status}).`;
 }
-function sanitizeModelId(model?: string): string {
+
+function sanitizeGeminiModel(model?: string): string {
   const m = (model || '').trim().replace(/^models\//, '');
   return /^gemini-[a-zA-Z0-9._-]+$/.test(m) ? m : 'gemini-2.5-flash';
 }
 
-async function callGeminiPreset(
-  apiKey: string,
-  prompt: string,
-  selectedSkill: SkillMeta,
-  modelId: string
-): Promise<{ skillId: string; spec: Record<string, unknown> } | null> {
-  const systemInstruction = `You are the AI director for AnimationVideo Studio.
-Generate a valid spec JSON object for the "${selectedSkill.id}" (${selectedSkill.name}) skill: ${selectedSkill.tagline}
-Constraints: ${selectedSkill.promptGuidance}
-Defaults: ${JSON.stringify(selectedSkill.defaults)}
-
-Return ONLY valid JSON: { "spec": { ... } }`;
-
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      modelId
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\nUser prompt: ${prompt}` }] }],
-        generationConfig: { temperature: 0.7, responseMimeType: 'application/json' },
-      }),
-    }
-  );
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(formatShortGeminiError(res.status, errText));
-  }
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) return null;
-  const parsed = JSON.parse(rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
-  if (!parsed?.spec) return null;
-  return {
-    skillId: selectedSkill.id,
-    spec: { ...structuredClone(selectedSkill.defaults), ...parsed.spec },
-  };
+function sanitizeNvidiaModel(model?: string): string {
+  const m = (model || '').trim();
+  return /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(m) ? m : 'meta/llama-3.3-70b-instruct';
 }
 
-async function callGeminiCustomScene(
-  apiKey: string,
-  prompt: string,
-  modelId: string,
-  targetDuration: number
-): Promise<{ spec: Record<string, unknown>; html: string; timeline: TimelineBeat[] } | null> {
+function buildCustomSceneInstruction(targetDuration: number): string {
   const totalSecs = Math.max(1, Math.round(targetDuration));
-  const systemInstruction = `You are an expert motion graphics director & HTML5 Canvas/GSAP engineer creating a 1080x1920 vertical video for the user's prompt.
+  return `You are an expert motion graphics director & HTML5 Canvas/GSAP engineer creating a 1080x1920 vertical video for the user's prompt.
 You MUST follow these pre-defined quality standards for SCENE, VOICE, and CAPTION:
 
 === 1. PRE-DEFINED SCENE QUALITY RULES ===
@@ -131,28 +92,19 @@ Return ONLY valid JSON:
   ],
   "html": "<!doctype html>..."
 }`;
+}
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      modelId
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\nUser prompt: ${prompt}` }] }],
-        generationConfig: { temperature: 0.85, responseMimeType: 'application/json' },
-      }),
-    }
-  );
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(formatShortGeminiError(res.status, errText));
-  }
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) return null;
-  const parsed = JSON.parse(rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+function parseCustomSceneResponse(
+  rawText: string,
+  prompt: string,
+  targetDuration: number
+): { spec: Record<string, unknown>; html: string; timeline: TimelineBeat[] } | null {
+  const cleaned = rawText
+    .replace(/^<think>[\s\S]*?<\/think>/i, '')
+    .replace(/^```json\s*/i, '')
+    .replace(/```\s*$/, '')
+    .trim();
+  const parsed = JSON.parse(cleaned);
   if (!parsed?.html || typeof parsed.html !== 'string' || !parsed.html.includes('__timelines')) {
     return null;
   }
@@ -200,6 +152,110 @@ Return ONLY valid JSON:
   };
 }
 
+async function callGeminiPreset(
+  apiKey: string,
+  prompt: string,
+  selectedSkill: SkillMeta,
+  modelId: string
+): Promise<{ skillId: string; spec: Record<string, unknown> } | null> {
+  const systemInstruction = `You are the AI director for AnimationVideo Studio.
+Generate a valid spec JSON object for the "${selectedSkill.id}" (${selectedSkill.name}) skill: ${selectedSkill.tagline}
+Constraints: ${selectedSkill.promptGuidance}
+Defaults: ${JSON.stringify(selectedSkill.defaults)}
+
+Return ONLY valid JSON: { "spec": { ... } }`;
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      modelId
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\nUser prompt: ${prompt}` }] }],
+        generationConfig: { temperature: 0.7, responseMimeType: 'application/json' },
+      }),
+    }
+  );
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(formatShortError('Gemini', res.status, errText));
+  }
+  const data = await res.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) return null;
+  const parsed = JSON.parse(rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+  if (!parsed?.spec) return null;
+  return {
+    skillId: selectedSkill.id,
+    spec: { ...structuredClone(selectedSkill.defaults), ...parsed.spec },
+  };
+}
+
+async function callGeminiCustomScene(
+  apiKey: string,
+  prompt: string,
+  modelId: string,
+  targetDuration: number
+): Promise<{ spec: Record<string, unknown>; html: string; timeline: TimelineBeat[] } | null> {
+  const systemInstruction = buildCustomSceneInstruction(targetDuration);
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      modelId
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\nUser prompt: ${prompt}` }] }],
+        generationConfig: { temperature: 0.85, responseMimeType: 'application/json' },
+      }),
+    }
+  );
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(formatShortError('Gemini', res.status, errText));
+  }
+  const data = await res.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) return null;
+  return parseCustomSceneResponse(rawText, prompt, targetDuration);
+}
+
+async function callNvidiaCustomScene(
+  apiKey: string,
+  prompt: string,
+  modelId: string,
+  targetDuration: number
+): Promise<{ spec: Record<string, unknown>; html: string; timeline: TimelineBeat[] } | null> {
+  const systemInstruction = buildCustomSceneInstruction(targetDuration);
+  const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: modelId,
+      temperature: 0.75,
+      max_tokens: 4096,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: `User prompt: ${prompt}` },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(formatShortError('NVIDIA', res.status, errText));
+  }
+  const data = await res.json();
+  const rawText = data?.choices?.[0]?.message?.content;
+  if (!rawText) return null;
+  return parseCustomSceneResponse(rawText, prompt, targetDuration);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as GenerateBody;
@@ -208,16 +264,59 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Prompt is required' }, { status: 400 });
     }
 
-    const cookieKey = req.cookies.get('animationvideo_gemini_key')?.value || '';
-    const apiKey = (body.apiKey || cookieKey || process.env.GEMINI_API_KEY || '').trim();
-    const modelId = sanitizeModelId(body.model);
+    const geminiCookie = req.cookies.get('animationvideo_gemini_key')?.value || '';
+    const nvidiaCookie = req.cookies.get('animationvideo_nvidia_key')?.value || '';
+    const geminiKey = (body.apiKey || geminiCookie || process.env.GEMINI_API_KEY || '').trim();
+    const nvidiaKey = (nvidiaCookie || process.env.NVIDIA_API_KEY || '').trim();
+
     const targetDuration = Math.min(60, Math.max(3, Number(body.duration) || 5));
     const isCustomMode = !body.skillId || body.skillId === 'auto' || body.skillId === 'custom';
 
+    const rawModel = (body.model || '').trim();
+    const useNvidia =
+      body.provider === 'nvidia' ||
+      (rawModel.includes('/') && Boolean(nvidiaKey)) ||
+      (!geminiKey && Boolean(nvidiaKey));
+
     if (isCustomMode) {
-      if (apiKey) {
+      if (useNvidia && nvidiaKey) {
         try {
-          const aiScene = await callGeminiCustomScene(apiKey, prompt, modelId, targetDuration);
+          const aiScene = await callNvidiaCustomScene(
+            nvidiaKey,
+            prompt,
+            sanitizeNvidiaModel(rawModel),
+            targetDuration
+          );
+          if (aiScene) {
+            return NextResponse.json({
+              skillId: 'custom',
+              spec: aiScene.spec,
+              customHtml: aiScene.html,
+              timeline: aiScene.timeline,
+              mode: 'nvidia',
+            });
+          }
+        } catch (err) {
+          const proc = generateProceduralScene(prompt, targetDuration);
+          return NextResponse.json({
+            skillId: 'custom',
+            spec: proc.spec,
+            customHtml: proc.html,
+            timeline: proc.timeline,
+            mode: 'fallback',
+            warning: err instanceof Error ? err.message : 'NVIDIA failed, used procedural scene',
+          });
+        }
+      }
+
+      if (geminiKey) {
+        try {
+          const aiScene = await callGeminiCustomScene(
+            geminiKey,
+            prompt,
+            sanitizeGeminiModel(rawModel),
+            targetDuration
+          );
           if (aiScene) {
             return NextResponse.json({
               skillId: 'custom',
@@ -255,9 +354,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Unknown skill: ${body.skillId}` }, { status: 400 });
     }
 
-    if (apiKey) {
+    if (geminiKey) {
       try {
-        const res = await callGeminiPreset(apiKey, prompt, requestedSkill, modelId);
+        const res = await callGeminiPreset(geminiKey, prompt, requestedSkill, sanitizeGeminiModel(rawModel));
         if (res) {
           return NextResponse.json({ skillId: res.skillId, spec: res.spec, mode: 'gemini' });
         }

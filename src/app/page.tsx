@@ -23,7 +23,7 @@ import {
 import type { SkillMeta } from '@/lib/skills';
 import type { TimelineBeat } from '@/lib/customScene';
 import type { RenderJob } from '@/lib/jobs';
-import type { GeminiModelOption } from '@/app/api/gemini-models/route';
+import type { ModelOption } from '@/app/api/models/route';
 
 type StageTab = 'preview' | 'video' | 'sheet';
 
@@ -62,7 +62,9 @@ export default function StudioPage() {
 
   const [hasGeminiKey, setHasGeminiKey] = useState(false);
   const [maskedGeminiKey, setMaskedGeminiKey] = useState('');
-  const [geminiModels, setGeminiModels] = useState<GeminiModelOption[]>([]);
+  const [hasNvidiaKey, setHasNvidiaKey] = useState(false);
+  const [maskedNvidiaKey, setMaskedNvidiaKey] = useState('');
+  const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>('gemini-2.5-flash');
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -71,8 +73,10 @@ export default function StudioPage() {
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
 
+  const hasAnyKey = hasGeminiKey || hasNvidiaKey;
+
   const [generating, setGenerating] = useState(false);
-  const [genMode, setGenMode] = useState<'gemini' | 'fallback' | null>(null);
+  const [genMode, setGenMode] = useState<'gemini' | 'nvidia' | 'fallback' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
@@ -117,22 +121,28 @@ export default function StudioPage() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const fetchGeminiModels = useCallback(async () => {
+  const fetchAvailableModels = useCallback(async () => {
     setModelsLoading(true);
     try {
-      const res = await fetch('/api/gemini-models');
+      const res = await fetch('/api/models');
       if (res.ok) {
         const data = await res.json();
-        const list = Array.isArray(data.models) ? (data.models as GeminiModelOption[]) : [];
-        setGeminiModels(list);
-        if (data.recommendedModel) {
-          setSelectedModel(data.recommendedModel);
+        const list = Array.isArray(data.models) ? (data.models as ModelOption[]) : [];
+        setAvailableModels(list);
+        const recId =
+          typeof data.recommendedModel === 'string'
+            ? data.recommendedModel
+            : data.recommendedModel?.id;
+        if (recId) {
+          setSelectedModel(recId);
+        } else if (list.length > 0) {
+          setSelectedModel(list[0].id);
         }
       } else {
-        setGeminiModels([]);
+        setAvailableModels([]);
       }
     } catch {
-      setGeminiModels([]);
+      setAvailableModels([]);
     } finally {
       setModelsLoading(false);
     }
@@ -143,10 +153,14 @@ export default function StudioPage() {
     fetch('/api/key')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d && typeof d.hasKey === 'boolean') {
-          setHasGeminiKey(d.hasKey);
-          setMaskedGeminiKey(typeof d.maskedKey === 'string' ? d.maskedKey : '');
-          if (d.hasKey) fetchGeminiModels();
+        if (d) {
+          const gKey = Boolean(d.hasGeminiKey ?? d.hasKey);
+          const nKey = Boolean(d.hasNvidiaKey);
+          setHasGeminiKey(gKey);
+          setMaskedGeminiKey(typeof d.maskedGeminiKey === 'string' ? d.maskedGeminiKey : typeof d.maskedKey === 'string' ? d.maskedKey : '');
+          setHasNvidiaKey(nKey);
+          setMaskedNvidiaKey(typeof d.maskedNvidiaKey === 'string' ? d.maskedNvidiaKey : '');
+          if (gKey || nKey) fetchAvailableModels();
         }
       })
       .catch(() => { });
@@ -228,12 +242,14 @@ export default function StudioPage() {
       setGenerating(true);
       setErrorMsg(null);
       try {
+        const activeModelObj = availableModels.find((m) => m.id === selectedModel);
         const res = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             prompt: promptText,
             skillId: skillChoice,
+            provider: activeModelObj?.provider,
             model: selectedModel,
             duration: videoDuration,
           }),
@@ -255,7 +271,7 @@ export default function StudioPage() {
         setPreviewHtml(null);
         setPreviewAudioUrl(null);
         if (data.warning) {
-          setErrorMsg(`Gemini fallback used: ${data.warning}`);
+          setErrorMsg(`AI fallback used: ${data.warning}`);
         }
         return {
           skillId: data.skillId as string,
@@ -268,7 +284,7 @@ export default function StudioPage() {
         setGenerating(false);
       }
     },
-    [selectedModel, videoDuration]
+    [availableModels, selectedModel, videoDuration]
   );
 
   const handleBrowserExport = async (renderSkillId: string, renderSpec: Record<string, unknown>) => {
@@ -463,27 +479,33 @@ export default function StudioPage() {
     };
   }, []);
 
-  const saveApiKey = async (val: string) => {
+  const saveApiKey = async (provider: 'gemini' | 'nvidia', val: string) => {
     try {
       const res = await fetch('/api/key', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey: val }),
+        body: JSON.stringify({ provider, apiKey: val }),
       });
       if (res.ok) {
         const data = await res.json();
-        setHasGeminiKey(Boolean(data.hasKey));
-        setMaskedGeminiKey(typeof data.maskedKey === 'string' ? data.maskedKey : '');
-        if (data.hasKey) {
-          await fetchGeminiModels();
+        const nextGemini = provider === 'gemini' ? Boolean(data.hasKey) : hasGeminiKey;
+        const nextNvidia = provider === 'nvidia' ? Boolean(data.hasKey) : hasNvidiaKey;
+        if (provider === 'gemini') {
+          setHasGeminiKey(Boolean(data.hasKey));
+          setMaskedGeminiKey(typeof data.maskedKey === 'string' ? data.maskedKey : '');
         } else {
-          setGeminiModels([]);
+          setHasNvidiaKey(Boolean(data.hasKey));
+          setMaskedNvidiaKey(typeof data.maskedKey === 'string' ? data.maskedKey : '');
+        }
+        if (nextGemini || nextNvidia) {
+          await fetchAvailableModels();
+        } else {
+          setAvailableModels([]);
         }
       }
     } catch {
       // ignore
     }
-    setShowKeyModal(false);
   };
 
   const handleClearJobs = async () => {
@@ -561,7 +583,7 @@ export default function StudioPage() {
             </a>
             {genMode && (
               <span className="hidden h-9 items-center justify-center whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-amber-100 px-3 font-mono text-xs font-bold text-zinc-900 shadow-[2px_2px_0px_0px_#18181B] lg:inline-flex">
-                {genMode === 'gemini' ? 'Gemini AI' : 'Procedural'}
+                {genMode === 'gemini' ? 'Gemini AI' : genMode === 'nvidia' ? 'NVIDIA AI' : 'Procedural'}
               </span>
             )}
             <button
@@ -571,8 +593,8 @@ export default function StudioPage() {
               className="inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-2 font-mono text-[11px] font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs"
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-              <span className="sm:hidden">{hasGeminiKey ? 'Key Set' : 'API Key'}</span>
-              <span className="hidden sm:inline">{hasGeminiKey ? 'Gemini Key Set' : 'Set Gemini Key'}</span>
+              <span className="sm:hidden">{hasAnyKey ? 'Keys Set' : 'API Keys'}</span>
+              <span className="hidden sm:inline">{hasAnyKey ? 'API Keys Set' : 'Set API Keys'}</span>
             </button>
     </div>
     </div>
@@ -680,36 +702,36 @@ export default function StudioPage() {
                   )}
     </div>
 
-                {hasGeminiKey && (
+                {hasAnyKey && (
                   <div ref={modelMenuRef} className="relative">
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => !modelsLoading && geminiModels.length > 0 && setModelMenuOpen((v) => !v)}
+                      onClick={() => !modelsLoading && availableModels.length > 0 && setModelMenuOpen((v) => !v)}
                       className={`${BRUTAL_BTN} h-10 bg-[#FFFDF7] px-3.5 text-xs text-zinc-950 hover:bg-amber-100`}
                     >
                       <span className="font-mono text-amber-600">Model:</span>
                       <span className="max-w-[160px] truncate font-mono font-bold">
                         {modelsLoading
                           ? 'Checking...'
-                          : geminiModels.length > 0
-                            ? selectedModel
+                          : availableModels.length > 0
+                            ? availableModels.find((m) => m.id === selectedModel)?.displayName || selectedModel
                             : 'No models'}
                       </span>
-                      {geminiModels.length > 0 && (
+                      {availableModels.length > 0 && (
                         <ChevronDown
                           className={`h-3.5 w-3.5 transition-transform ${modelMenuOpen ? 'rotate-180' : ''}`}
                         />
                       )}
                     </button>
 
-                    {modelMenuOpen && geminiModels.length > 0 && (
-                      <div className="absolute left-0 top-full z-30 mt-2 max-h-64 w-64 max-w-[calc(100vw-3rem)] overflow-y-auto rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B] sm:left-auto sm:right-0 sm:w-72">
-                        {geminiModels.map((m) => {
+                    {modelMenuOpen && availableModels.length > 0 && (
+                      <div className="absolute left-0 top-full z-30 mt-2 max-h-64 w-72 max-w-[calc(100vw-3rem)] overflow-y-auto rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B] sm:left-auto sm:right-0 sm:w-80">
+                        {availableModels.map((m) => {
                           const active = m.id === selectedModel;
                           return (
                             <button
-                              key={m.id}
+                              key={`${m.provider}-${m.id}`}
                               type="button"
                               onClick={() => {
                                 setSelectedModel(m.id);
@@ -720,18 +742,23 @@ export default function StudioPage() {
                                   : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
                                 }`}
                             >
-                              <span className="truncate">{m.id}</span>
-                              {m.isFlash && (
-                                <span className="shrink-0 rounded border border-zinc-900 bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-zinc-950">
-                                  Free/Fast
-                                </span>
-                              )}
+                              <span className="truncate">{m.displayName}</span>
+                              <span
+                                className={`shrink-0 rounded border border-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-zinc-950 ${m.provider === 'nvidia'
+                                    ? 'bg-lime-200'
+                                    : m.badge.includes('Free')
+                                      ? 'bg-emerald-200'
+                                      : 'bg-sky-200'
+                                  }`}
+                              >
+                                {m.badge}
+                              </span>
                             </button>
                           );
                         })}
-    </div>
+                      </div>
                     )}
-    </div>
+                  </div>
                 )}
 
                 <button
@@ -1157,12 +1184,12 @@ export default function StudioPage() {
         </section>
       </main>
 
-      {/* Gemini API Key Modal */}
+      {/* AI API Keys Modal */}
       {showKeyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-6 shadow-[6px_6px_0px_0px_#18181B]">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-zinc-950">Gemini API Key (Optional)</h3>
+              <h3 className="text-base font-extrabold text-zinc-950">AI API Keys (Optional)</h3>
               <button
                 type="button"
                 onClick={() => setShowKeyModal(false)}
@@ -1170,45 +1197,98 @@ export default function StudioPage() {
               >
                 <X className="h-4 w-4" />
               </button>
-    </div>
-            <p className="mb-3 text-xs text-zinc-600">
-              Add your Gemini API key so AI writes a custom HTML5 + GSAP animated scene for every prompt.
-              Without a key, the studio uses its built-in procedural scene engine.
+            </div>
+            <p className="mb-4 text-xs text-zinc-600">
+              Add your Gemini or NVIDIA NIM API key (stored in httpOnly cookies) so AI writes a custom HTML5 + GSAP animated scene for every prompt.
             </p>
-            {hasGeminiKey && maskedGeminiKey && (
-              <div className="mb-3 flex items-center justify-between rounded-lg border-2 border-zinc-900 bg-emerald-100 px-3 py-2 font-mono text-xs text-zinc-950">
-                <span className="font-bold">Saved Token:</span>
-                <span>{maskedGeminiKey}</span>
-    </div>
-            )}
-            <input
-              type="password"
-              defaultValue=""
-              id="gemini-key-input"
-              placeholder={hasGeminiKey ? maskedGeminiKey || 'Saved in cookie' : 'AIza...'}
-              className="mb-4 w-full rounded-lg border-2 border-zinc-900 bg-white px-3 py-2 font-mono text-sm text-zinc-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
-            />
-            <div className="flex justify-end gap-2">
+
+            {/* Gemini API Key */}
+            <div className="mb-4 rounded-xl border-2 border-zinc-900 bg-white p-3.5">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="font-mono text-xs font-extrabold text-zinc-950">Gemini API Key</span>
+                {hasGeminiKey && maskedGeminiKey && (
+                  <span className="rounded border border-zinc-900 bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-950">
+                    {maskedGeminiKey}
+                  </span>
+                )}
+              </div>
+              <input
+                type="password"
+                defaultValue=""
+                id="gemini-key-input"
+                placeholder={hasGeminiKey ? maskedGeminiKey || 'Saved in cookie' : 'AIza...'}
+                className="mb-2.5 w-full rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-3 py-1.5 font-mono text-xs text-zinc-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => saveApiKey('gemini', '')}
+                  className={`${BRUTAL_BTN} bg-white px-2.5 py-1 text-[11px] text-zinc-900 hover:bg-zinc-100`}
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById('gemini-key-input') as HTMLInputElement | null;
+                    saveApiKey('gemini', el?.value || '');
+                  }}
+                  className={`${BRUTAL_BTN} bg-amber-400 px-3 py-1 text-[11px] text-zinc-950 hover:bg-amber-300`}
+                >
+                  Save Gemini
+                </button>
+              </div>
+            </div>
+
+            {/* NVIDIA API Key */}
+            <div className="mb-4 rounded-xl border-2 border-zinc-900 bg-white p-3.5">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="font-mono text-xs font-extrabold text-zinc-950">NVIDIA API Key</span>
+                {hasNvidiaKey && maskedNvidiaKey && (
+                  <span className="rounded border border-zinc-900 bg-lime-200 px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-950">
+                    {maskedNvidiaKey}
+                  </span>
+                )}
+              </div>
+              <input
+                type="password"
+                defaultValue=""
+                id="nvidia-key-input"
+                placeholder={hasNvidiaKey ? maskedNvidiaKey || 'Saved in cookie' : 'nvapi-...'}
+                className="mb-2.5 w-full rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-3 py-1.5 font-mono text-xs text-zinc-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => saveApiKey('nvidia', '')}
+                  className={`${BRUTAL_BTN} bg-white px-2.5 py-1 text-[11px] text-zinc-900 hover:bg-zinc-100`}
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById('nvidia-key-input') as HTMLInputElement | null;
+                    saveApiKey('nvidia', el?.value || '');
+                  }}
+                  className={`${BRUTAL_BTN} bg-lime-300 px-3 py-1 text-[11px] text-zinc-950 hover:bg-lime-200`}
+                >
+                  Save NVIDIA
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => saveApiKey('')}
-                className={`${BRUTAL_BTN} bg-white px-3 py-1.5 text-xs text-zinc-900 hover:bg-zinc-100`}
+                onClick={() => setShowKeyModal(false)}
+                className={`${BRUTAL_BTN} bg-zinc-900 px-4 py-1.5 text-xs text-white hover:bg-zinc-800`}
               >
-                Clear
+                Done
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.getElementById('gemini-key-input') as HTMLInputElement | null;
-                  saveApiKey(el?.value || '');
-                }}
-                className={`${BRUTAL_BTN} bg-amber-400 px-4 py-1.5 text-xs text-zinc-950 hover:bg-amber-300`}
-              >
-                Save Key
-              </button>
-    </div>
-    </div>
-    </div>
+            </div>
+          </div>
+        </div>
       )}
       {/* Footer */}
       <footer className="mt-auto border-t-2 border-zinc-900 bg-[#FFFDF7]">

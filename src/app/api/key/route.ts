@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const COOKIE_NAME = 'animationvideo_gemini_key';
+const GEMINI_COOKIE = 'animationvideo_gemini_key';
+const NVIDIA_COOKIE = 'animationvideo_nvidia_key';
 
 function maskKey(val: string): string {
   if (!val) return '';
@@ -9,20 +10,36 @@ function maskKey(val: string): string {
 }
 
 export async function GET(req: NextRequest) {
-  const val = req.cookies.get(COOKIE_NAME)?.value?.trim() || '';
-  return NextResponse.json({ hasKey: Boolean(val), maskedKey: maskKey(val) });
+  const geminiVal = req.cookies.get(GEMINI_COOKIE)?.value?.trim() || '';
+  const nvidiaVal = req.cookies.get(NVIDIA_COOKIE)?.value?.trim() || '';
+  return NextResponse.json({
+    hasKey: Boolean(geminiVal),
+    maskedKey: maskKey(geminiVal),
+    hasGeminiKey: Boolean(geminiVal),
+    maskedGeminiKey: maskKey(geminiVal),
+    hasNvidiaKey: Boolean(nvidiaVal),
+    maskedNvidiaKey: maskKey(nvidiaVal),
+  });
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as { apiKey?: string };
+    const body = (await req.json()) as { provider?: 'gemini' | 'nvidia'; apiKey?: string };
+    const provider = body.provider === 'nvidia' ? 'nvidia' : 'gemini';
+    const cookieName = provider === 'nvidia' ? NVIDIA_COOKIE : GEMINI_COOKIE;
     const key = (body.apiKey || '').trim();
-    const res = NextResponse.json({ ok: true, hasKey: Boolean(key), maskedKey: maskKey(key) });
+
+    const res = NextResponse.json({
+      ok: true,
+      provider,
+      hasKey: Boolean(key),
+      maskedKey: maskKey(key),
+    });
 
     if (!key) {
-      res.cookies.delete(COOKIE_NAME);
+      res.cookies.delete(cookieName);
     } else {
-      res.cookies.set(COOKIE_NAME, key, {
+      res.cookies.set(cookieName, key, {
         httpOnly: true,
         sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',
