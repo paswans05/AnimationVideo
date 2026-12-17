@@ -212,11 +212,25 @@ export default function StudioPage() {
   }, []);
 
   const handleBrowserExport = async (renderSkillId: string, renderSpec: Record<string, unknown>) => {
-    const doc = iframeRef.current?.contentDocument;
-    const win = iframeRef.current?.contentWindow;
-    const canvas = doc?.querySelector('canvas') as HTMLCanvasElement | null;
-    if (!canvas || !win || typeof canvas.captureStream !== 'function') {
-      setErrorMsg('Browser video export requires a Canvas preview. Please update preview first.');
+    setStageTab('preview');
+
+    let canvas: HTMLCanvasElement | null = null;
+    let win: Window | null = null;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const iframe = iframeRef.current;
+      const doc = iframe?.contentDocument;
+      win = iframe?.contentWindow ?? null;
+      canvas = (doc?.querySelector('canvas') as HTMLCanvasElement | null) ?? null;
+      if (canvas && win && canvas.width > 0) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+
+    if (!canvas || !win) {
+      setErrorMsg('Preview canvas did not load in time. Please click Update Live Preview and try again.');
+      return;
+    }
+    if (typeof canvas.captureStream !== 'function') {
+      setErrorMsg('Your browser does not support canvas.captureStream() video recording.');
       return;
     }
 
