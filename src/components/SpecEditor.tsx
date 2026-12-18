@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { SkillField, SkillMeta } from '@/lib/skills';
+import { BrutalSelect } from '@/components/BrutalSelect';
 import {
   buildTimelineFromScenes,
   type CameraMotion,
@@ -437,36 +438,38 @@ export function SpecEditor({
                           <label className="mb-0.5 block font-mono text-[10px] font-bold text-zinc-600">
                             Camera Motion
                           </label>
-                          <select
+                          <BrutalSelect
+                            ariaLabel="Camera Motion"
                             value={sc.camera}
-                            onChange={(e) =>
-                              updateScene(idx, { camera: e.target.value as CameraMotion })
-                            }
-                            className={inputCls}
-                          >
-                            <option value="zoom-in">Zoom In</option>
-                            <option value="zoom-out">Zoom Out</option>
-                            <option value="pan-left">Pan Left</option>
-                            <option value="pan-right">Pan Right</option>
-                            <option value="none">Static</option>
-                          </select>
+                            onChange={(val) => updateScene(idx, { camera: val as CameraMotion })}
+                            buttonClassName="h-9 w-full px-2.5 text-xs"
+                            menuClassName="w-full min-w-[140px]"
+                            options={[
+                              { value: 'zoom-in', label: 'Zoom In' },
+                              { value: 'zoom-out', label: 'Zoom Out' },
+                              { value: 'pan-left', label: 'Pan Left' },
+                              { value: 'pan-right', label: 'Pan Right' },
+                              { value: 'none', label: 'Static' },
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="mb-0.5 block font-mono text-[10px] font-bold text-zinc-600">
                             Transition
                           </label>
-                          <select
+                          <BrutalSelect
+                            ariaLabel="Transition"
                             value={sc.transition}
-                            onChange={(e) =>
-                              updateScene(idx, { transition: e.target.value as TransitionType })
-                            }
-                            className={inputCls}
-                          >
-                            <option value="fade">Fade</option>
-                            <option value="wipe">Wipe</option>
-                            <option value="zoom">Zoom</option>
-                            <option value="slide">Slide</option>
-                          </select>
+                            onChange={(val) => updateScene(idx, { transition: val as TransitionType })}
+                            buttonClassName="h-9 w-full px-2.5 text-xs"
+                            menuClassName="w-full min-w-[140px]"
+                            options={[
+                              { value: 'fade', label: 'Fade' },
+                              { value: 'wipe', label: 'Wipe' },
+                              { value: 'zoom', label: 'Zoom' },
+                              { value: 'slide', label: 'Slide' },
+                            ]}
+                          />
                         </div>
                       </div>
 
@@ -614,17 +617,14 @@ function FieldInput({
       )}
 
       {field.type === 'select' && (
-        <select
+        <BrutalSelect
+          ariaLabel={field.label}
           value={String(value ?? field.options?.[0] ?? '')}
-          onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
-        >
-          {field.options?.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => onChange(val)}
+          buttonClassName="h-9 w-full px-3 text-xs"
+          menuClassName="w-full min-w-[160px]"
+          options={(field.options || []).map((opt) => ({ value: opt, label: opt }))}
+        />
       )}
 
       {field.type === 'stringArray' && (

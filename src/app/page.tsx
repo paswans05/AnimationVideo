@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ChevronDown,
-  ChevronUp,
   Clock,
   Download,
   Film,
@@ -34,6 +33,7 @@ import type { RenderJob } from '@/lib/jobs';
 import type { ModelOption } from '@/app/api/models/route';
 import GitHubStarPopup from '@/components/GitHubStarPopup';
 import { SpecEditor } from '@/components/SpecEditor';
+import { BrutalSelect } from '@/components/BrutalSelect';
 
 type StageTab = 'preview' | 'video' | 'sheet';
 
@@ -76,7 +76,6 @@ export default function StudioPage() {
   const [customHtml, setCustomHtml] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TimelineBeat[]>([]);
   const [hasClickedGenerate, setHasClickedGenerate] = useState(false);
-  const [breakdownCollapsed, setBreakdownCollapsed] = useState(false);
 
   const [hasGeminiKey, setHasGeminiKey] = useState(false);
   const [maskedGeminiKey, setMaskedGeminiKey] = useState('');
@@ -296,6 +295,7 @@ export default function StudioPage() {
         }
         setCustomHtml(data.customHtml ?? null);
         setTimeline(Array.isArray(data.timeline) ? data.timeline : []);
+        setShowSpecEditor(true);
         setGenMode(data.mode);
         setLastGeneratedPrompt(promptText.trim());
         setPreviewHtml(null);
@@ -787,27 +787,31 @@ export default function StudioPage() {
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 {generationMode === 'freeform' && (
                   <>
-                    <select
-                      aria-label="Aspect Ratio"
+                    <BrutalSelect
+                      ariaLabel="Aspect Ratio"
+                      prefix="Ratio:"
                       disabled={isBusy}
                       value={aspectRatio}
-                      onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
-                      className="h-10 rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-2.5 font-mono text-xs font-bold text-zinc-950 shadow-[3px_3px_0px_0px_#18181B]"
-                    >
-                      <option value="9:16">9:16 Vertical</option>
-                      <option value="16:9">16:9 Widescreen</option>
-                      <option value="1:1">1:1 Square</option>
-                    </select>
-                    <select
-                      aria-label="Resolution"
+                      onChange={(val) => setAspectRatio(val as AspectRatio)}
+                      options={[
+                        { value: '9:16', label: '9:16', badge: 'Reels' },
+                        { value: '16:9', label: '16:9', badge: 'Wide' },
+                        { value: '1:1', label: '1:1', badge: 'Square' },
+                      ]}
+                      menuClassName="w-44"
+                    />
+                    <BrutalSelect
+                      ariaLabel="Resolution"
+                      prefix="Res:"
                       disabled={isBusy}
                       value={resolution}
-                      onChange={(e) => setResolution(e.target.value as ResolutionPreset)}
-                      className="h-10 rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-2.5 font-mono text-xs font-bold text-zinc-950 shadow-[3px_3px_0px_0px_#18181B]"
-                    >
-                      <option value="1080p">1080p</option>
-                      <option value="720p">720p</option>
-                    </select>
+                      onChange={(val) => setResolution(val as ResolutionPreset)}
+                      options={[
+                        { value: '1080p', label: '1080p', badge: 'HD' },
+                        { value: '720p', label: '720p', badge: 'Fast' },
+                      ]}
+                      menuClassName="w-40"
+                    />
                   </>
                 )}
                 <button
@@ -949,169 +953,85 @@ export default function StudioPage() {
             </div>
           </div>
 
-          {/* Second-by-Second Scene, Audio & Caption Breakdown (shown right below Generate Scene) */}
-          {hasClickedGenerate && timeline.length > 0 && (
-            <div className={BRUTAL_CARD}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-sm font-bold text-zinc-950">
-                  <Clock className="h-4 w-4 text-amber-600" />
-                  Generated Breakdown (Second-by-Second)
-                </span>
-                <div className="flex items-center gap-2">
+          {/* Voice & Captions Bar (shown when scene is generated or in style mode) */}
+          {(hasClickedGenerate || generationMode === 'style') && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-zinc-900 bg-amber-50 px-3.5 py-2.5 shadow-[4px_4px_0px_0px_#18181B]">
+              <div className="flex items-center gap-2">
+                <Mic className="h-4 w-4 text-amber-600" />
+                <span className="font-mono text-xs font-bold text-zinc-950">Voice:</span>
+                <div ref={voiceMenuRef} className="relative">
                   <button
                     type="button"
                     disabled={isBusy}
-                    onClick={() => {
-                      const next = !showCaptions;
-                      setShowCaptions(next);
-                      if (previewHtml) {
-                        refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
+                    onClick={() => setVoiceMenuOpen((v) => !v)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border-2 border-zinc-900 bg-white px-2.5 font-mono text-xs font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    <span>
+                      {
+                        [
+                          { id: 'en-US-GuyNeural', label: 'Guy (US)' },
+                          { id: 'en-US-JennyNeural', label: 'Jenny (US)' },
+                          { id: 'en-IN-PrabhatNeural', label: 'Prabhat (IN)' },
+                          { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)' },
+                          { id: 'none', label: 'No Voice' },
+                        ].find((v) => v.id === voice)?.label || 'Guy (US)'
                       }
-                    }}
-                    className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition disabled:pointer-events-none disabled:opacity-50 ${showCaptions ? 'bg-emerald-200 text-zinc-950' : 'bg-zinc-200 text-zinc-700'
-                      }`}
-                  >
-                    Captions: {showCaptions ? 'ON' : 'OFF'}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${voiceMenuOpen ? 'rotate-180' : ''}`}
+                    />
                   </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => setBreakdownCollapsed((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-md border-2 border-zinc-900 bg-[#FFFDF7] px-2 py-1 font-mono text-[11px] font-bold text-zinc-950 transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {breakdownCollapsed ? (
-                      <>
-                        <ChevronDown className="h-3.5 w-3.5" /> Expand
-                      </>
-                    ) : (
-                      <>
-                        <ChevronUp className="h-3.5 w-3.5" /> Minimize
-                      </>
-                    )}
-                  </button>
+
+                  {voiceMenuOpen && (
+                    <div className="absolute left-0 top-full z-30 mt-1.5 w-44 rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B]">
+                      {[
+                        { id: 'en-US-GuyNeural', label: 'Guy (US)' },
+                        { id: 'en-US-JennyNeural', label: 'Jenny (US)' },
+                        { id: 'en-IN-PrabhatNeural', label: 'Prabhat (IN)' },
+                        { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)' },
+                        { id: 'none', label: 'No Voice' },
+                      ].map((v) => {
+                        const active = v.id === voice;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() => {
+                              setVoice(v.id);
+                              setVoiceMenuOpen(false);
+                              if (previewHtml) {
+                                refreshPreview(activeSkillId, spec, customHtml, audioPreset, v.id, showCaptions, voiceText);
+                              }
+                            }}
+                            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-xs font-bold transition ${active
+                              ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
+                              : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
+                              }`}
+                          >
+                            <span>{v.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
-              {!breakdownCollapsed && (
-                <div className="mt-3 space-y-3">
-                  {/* Human Voiceover Selector & Script */}
-                  <div className="rounded-lg border-2 border-zinc-900 bg-amber-50 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-zinc-950">
-                        <Mic className="h-3.5 w-3.5 text-amber-600" />
-                        Human Voiceover
-                      </span>
 
-                      <div ref={voiceMenuRef} className="relative">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => setVoiceMenuOpen((v) => !v)}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border-2 border-zinc-900 bg-white px-2.5 font-mono text-xs font-bold text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
-                        >
-                          <span>
-                            {
-                              [
-                                { id: 'en-US-GuyNeural', label: 'Guy (US)' },
-                                { id: 'en-US-JennyNeural', label: 'Jenny (US)' },
-                                { id: 'en-IN-PrabhatNeural', label: 'Prabhat (IN)' },
-                                { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)' },
-                                { id: 'none', label: 'No Voice' },
-                              ].find((v) => v.id === voice)?.label || 'Guy (US)'
-                            }
-                          </span>
-                          <ChevronDown
-                            className={`h-3.5 w-3.5 transition-transform ${voiceMenuOpen ? 'rotate-180' : ''}`}
-                          />
-                        </button>
-
-                        {voiceMenuOpen && (
-                          <div className="absolute right-0 top-full z-30 mt-1.5 w-44 rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B]">
-                            {[
-                              { id: 'en-US-GuyNeural', label: 'Guy (US)' },
-                              { id: 'en-US-JennyNeural', label: 'Jenny (US)' },
-                              { id: 'en-IN-PrabhatNeural', label: 'Prabhat (IN)' },
-                              { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)' },
-                              { id: 'none', label: 'No Voice' },
-                            ].map((v) => {
-                              const active = v.id === voice;
-                              return (
-                                <button
-                                  key={v.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setVoice(v.id);
-                                    setVoiceMenuOpen(false);
-                                    if (previewHtml) {
-                                      refreshPreview(activeSkillId, spec, customHtml, audioPreset, v.id, showCaptions, voiceText);
-                                    }
-                                  }}
-                                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-xs font-bold transition ${active
-                                    ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
-                                    : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
-                                    }`}
-                                >
-                                  <span>{v.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Second-by-Second Beats */}
-                  <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
-                    {timeline.map((beat, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] p-3 font-mono text-xs"
-                      >
-                        <div className="mb-2.5 flex items-center justify-between">
-                          <span className="inline-block rounded border border-zinc-900 bg-amber-300 px-2 py-0.5 text-[11px] font-bold text-zinc-950">
-                            {beat.range}
-                          </span>
-                          <span className="text-[10px] font-bold uppercase text-zinc-500">Beat {idx + 1}</span>
-                        </div>
-
-                        <div className="space-y-2">
-                          <div className="flex items-start gap-2">
-                            <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-amber-100 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
-                              Scene
-                            </span>
-                            <span className="text-zinc-800">{beat.scene}</span>
-                          </div>
-
-                          <div className="flex items-start gap-2">
-                            <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-emerald-200 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
-                              Voice
-                            </span>
-                            <span className="text-zinc-800">
-                              {voice === 'none'
-                                ? 'Background synth only (Voice OFF)'
-                                : `${voice.replace('en-US-', '').replace('en-IN-', '')} · ${beat.audio}`}
-                            </span>
-                          </div>
-
-                          <div className="flex items-start gap-2">
-                            <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-sky-200 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
-                              Caption
-                            </span>
-                            <span
-                              className={`rounded px-2 py-0.5 ${showCaptions
-                                ? 'border border-zinc-900 bg-zinc-950 font-bold text-amber-300'
-                                : 'text-zinc-500 line-through'
-                                }`}
-                            >
-                              {beat.caption}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  const next = !showCaptions;
+                  setShowCaptions(next);
+                  if (previewHtml) {
+                    refreshPreview(activeSkillId, spec, customHtml, audioPreset, voice, next, voiceText);
+                  }
+                }}
+                className={`h-8 rounded-lg border-2 border-zinc-900 px-3 font-mono text-xs font-bold shadow-[2px_2px_0px_0px_#18181B] transition disabled:pointer-events-none disabled:opacity-50 ${showCaptions ? 'bg-emerald-200 text-zinc-950' : 'bg-white text-zinc-700'
+                  }`}
+              >
+                Captions: {showCaptions ? 'ON' : 'OFF'}
+              </button>
             </div>
           )}
 
