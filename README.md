@@ -15,7 +15,7 @@ A mobile-responsive **AI Motion Graphics Studio** that turns natural-language pr
 
 ## What It Does
 
-1. **Type a Prompt & Configure Output:** Enter any scene idea, switch between **Freeform AI** and **Style-Based**, pick Aspect Ratio (`9:16`, `16:9`, `1:1`), Resolution (`1080p`, `720p`), Duration (`5s–45s`), Voiceover & Music toggles, and an available Gemini or NVIDIA NIM model.
+1. **Type a Prompt & Configure Output:** Enter any scene idea, switch between **Freeform AI** and **Style-Based**, pick Aspect Ratio (`9:16`, `16:9`, `1:1`), Resolution (`1080p`, `720p`), Duration (`15s–45s`), Voiceover & Music toggles, and an available Gemini or NVIDIA NIM model.
 2. **Storyboard & Breakdown Editor:** Generates a per-second **Breakdown** and an interactive **Storyboard & Scene Editor** (`SpecEditor`) where you can edit scene descriptions, colors, durations, camera motion, transitions, visual elements, reorder scenes, or regenerate scenes.
 3. **Preview Live & Export:** Watch the live preview with TTS-synced captions and audio in your browser, then click **Generate Video** to render an MP4 + contact sheet locally (or export directly in-browser on Vercel).
 

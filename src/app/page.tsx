@@ -85,7 +85,7 @@ export default function StudioPage() {
   const [selectedModel, setSelectedModel] = useState<string>('gemini-3-flash-preview');
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
-  const [videoDuration, setVideoDuration] = useState<number>(5);
+  const [videoDuration, setVideoDuration] = useState<number>(15);
   const [durationMenuOpen, setDurationMenuOpen] = useState(false);
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
@@ -690,11 +690,10 @@ export default function StudioPage() {
                     setGenerationMode('freeform');
                     setActiveSkillId('custom');
                   }}
-                  className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-bold transition ${
-                    generationMode === 'freeform'
-                      ? 'bg-amber-300 text-zinc-950'
-                      : 'text-zinc-700 hover:bg-amber-100'
-                  }`}
+                  className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-bold transition ${generationMode === 'freeform'
+                    ? 'bg-amber-300 text-zinc-950'
+                    : 'text-zinc-700 hover:bg-amber-100'
+                    }`}
                 >
                   Freeform AI
                 </button>
@@ -708,11 +707,10 @@ export default function StudioPage() {
                     const sk = getSkill(selectedStyleId);
                     if (sk) setSpec(structuredClone(sk.defaults));
                   }}
-                  className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-bold transition ${
-                    generationMode === 'style'
-                      ? 'bg-amber-300 text-zinc-950'
-                      : 'text-zinc-700 hover:bg-amber-100'
-                  }`}
+                  className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-bold transition ${generationMode === 'style'
+                    ? 'bg-amber-300 text-zinc-950'
+                    : 'text-zinc-700 hover:bg-amber-100'
+                    }`}
                 >
                   Style-Based
                 </button>
@@ -743,11 +741,10 @@ export default function StudioPage() {
                           setSpec(structuredClone(sk.defaults));
                           if (!prompt.trim()) setPrompt(sk.examplePrompt);
                         }}
-                        className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition ${
-                          active
-                            ? 'bg-amber-300 text-zinc-950 shadow-[2px_2px_0px_0px_#18181B]'
-                            : 'bg-white text-zinc-800 hover:bg-amber-100'
-                        }`}
+                        className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition ${active
+                          ? 'bg-amber-300 text-zinc-950 shadow-[2px_2px_0px_0px_#18181B]'
+                          : 'bg-white text-zinc-800 hover:bg-amber-100'
+                          }`}
                       >
                         {sk.name}
                       </button>
@@ -792,7 +789,24 @@ export default function StudioPage() {
                       prefix="Ratio:"
                       disabled={isBusy}
                       value={aspectRatio}
-                      onChange={(val) => setAspectRatio(val as AspectRatio)}
+                      onChange={(val) => {
+                        const nextRatio = val as AspectRatio;
+                        setAspectRatio(nextRatio);
+                        if (freeformSpec) {
+                          const dims = getDimensionsForAspect(nextRatio, resolution);
+                          const nextFf: FreeformVideoSpec = {
+                            ...freeformSpec,
+                            aspectRatio: nextRatio,
+                            width: dims.width,
+                            height: dims.height,
+                            subtitle: `${nextRatio} · ${resolution} · AI Motion Graphics`,
+                          };
+                          setFreeformSpec(nextFf);
+                          setSpec(nextFf as unknown as Record<string, unknown>);
+                          setCustomHtml(compileFreeformHtml(nextFf));
+                          setPreviewHtml(null);
+                        }
+                      }}
                       options={[
                         { value: '9:16', label: '9:16', badge: 'Reels' },
                         { value: '16:9', label: '16:9', badge: 'Wide' },
@@ -805,7 +819,24 @@ export default function StudioPage() {
                       prefix="Res:"
                       disabled={isBusy}
                       value={resolution}
-                      onChange={(val) => setResolution(val as ResolutionPreset)}
+                      onChange={(val) => {
+                        const nextRes = val as ResolutionPreset;
+                        setResolution(nextRes);
+                        if (freeformSpec) {
+                          const dims = getDimensionsForAspect(aspectRatio, nextRes);
+                          const nextFf: FreeformVideoSpec = {
+                            ...freeformSpec,
+                            resolution: nextRes,
+                            width: dims.width,
+                            height: dims.height,
+                            subtitle: `${aspectRatio} · ${nextRes} · AI Motion Graphics`,
+                          };
+                          setFreeformSpec(nextFf);
+                          setSpec(nextFf as unknown as Record<string, unknown>);
+                          setCustomHtml(compileFreeformHtml(nextFf));
+                          setPreviewHtml(null);
+                        }
+                      }}
                       options={[
                         { value: '1080p', label: '1080p', badge: 'HD' },
                         { value: '720p', label: '720p', badge: 'Fast' },
@@ -818,9 +849,8 @@ export default function StudioPage() {
                   type="button"
                   disabled={isBusy}
                   onClick={() => setVoiceoverEnabled((v) => !v)}
-                  className={`h-10 rounded-lg border-2 border-zinc-900 px-2.5 font-mono text-[11px] font-bold shadow-[3px_3px_0px_0px_#18181B] transition ${
-                    voiceoverEnabled ? 'bg-emerald-200 text-zinc-950' : 'bg-white text-zinc-600'
-                  }`}
+                  className={`h-10 rounded-lg border-2 border-zinc-900 px-2.5 font-mono text-[11px] font-bold shadow-[3px_3px_0px_0px_#18181B] transition ${voiceoverEnabled ? 'bg-emerald-200 text-zinc-950' : 'bg-white text-zinc-600'
+                    }`}
                 >
                   Voice: {voiceoverEnabled ? 'ON' : 'OFF'}
                 </button>
@@ -828,9 +858,8 @@ export default function StudioPage() {
                   type="button"
                   disabled={isBusy}
                   onClick={() => setBackgroundMusicEnabled((v) => !v)}
-                  className={`h-10 rounded-lg border-2 border-zinc-900 px-2.5 font-mono text-[11px] font-bold shadow-[3px_3px_0px_0px_#18181B] transition ${
-                    backgroundMusicEnabled ? 'bg-amber-200 text-zinc-950' : 'bg-white text-zinc-600'
-                  }`}
+                  className={`h-10 rounded-lg border-2 border-zinc-900 px-2.5 font-mono text-[11px] font-bold shadow-[3px_3px_0px_0px_#18181B] transition ${backgroundMusicEnabled ? 'bg-amber-200 text-zinc-950' : 'bg-white text-zinc-600'
+                    }`}
                 >
                   Music: {backgroundMusicEnabled ? 'ON' : 'OFF'}
                 </button>
@@ -850,7 +879,7 @@ export default function StudioPage() {
 
                   {durationMenuOpen && (
                     <div className="absolute left-0 top-full z-30 mt-2 w-36 rounded-xl border-2 border-zinc-900 bg-[#FFFDF7] p-1.5 shadow-[5px_5px_0px_0px_#18181B] sm:left-auto sm:right-0">
-                      {[5, 10, 15, 20, 30, 45].map((sec) => {
+                      {[15, 20, 30, 45].map((sec) => {
                         const active = sec === videoDuration;
                         return (
                           <button
@@ -866,7 +895,7 @@ export default function StudioPage() {
                               }`}
                           >
                             <span>{sec}s</span>
-                            {sec === 5 && (
+                            {sec === 15 && (
                               <span className="rounded border border-zinc-900 bg-amber-100 px-1 text-[10px]">
                                 Fast
                               </span>
@@ -1214,50 +1243,60 @@ export default function StudioPage() {
                         ? 324 / 1080
                         : 324 / 720;
                 return (
-                <div className={`relative overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B] ${boxCls}`}>
-                  {previewAudioUrl && (
-                    <audio
-                      ref={audioRef}
-                      key={`${previewAudioUrl}-${previewKey}`}
-                      src={previewAudioUrl}
-                      muted={muted}
-                    />
-                  )}
-                  {previewHtml && !previewLoading ? (
-                    <iframe
-                      ref={iframeRef}
-                      key={previewKey}
-                      srcDoc={previewHtml}
-                      title="Live Animation Preview"
-                      className="origin-top-left border-0"
-                      style={{
-                        width: `${dims.width}px`,
-                        height: `${dims.height}px`,
-                        transform: `scale(${scaleVal})`,
-                      }}
-                    />
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#FFFDF7] p-6 text-center">
-                      {previewLoading ? (
-                        <Loader2 className="h-7 w-7 animate-spin text-amber-500" />
-                      ) : (
-                        <Sparkles className="h-7 w-7 text-amber-500" />
-                      )}
-                      <p className="font-mono text-xs font-bold text-zinc-900">
-                        {previewLoading
-                          ? 'Building Live Preview...'
-                          : hasClickedGenerate && timeline.length > 0
-                            ? 'Scene & Breakdown ready! Click Generate to build video.'
-                            : 'Enter a prompt & click Generate Scene'}
-                      </p>
-                    </div>
-                  )}
-                </div>
+                  <div className={`relative overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B] ${boxCls}`}>
+                    {previewAudioUrl && (
+                      <audio
+                        ref={audioRef}
+                        key={`${previewAudioUrl}-${previewKey}`}
+                        src={previewAudioUrl}
+                        muted={muted}
+                      />
+                    )}
+                    {previewHtml && !previewLoading ? (
+                      <iframe
+                        ref={iframeRef}
+                        key={previewKey}
+                        srcDoc={previewHtml}
+                        title="Live Animation Preview"
+                        className="origin-top-left border-0"
+                        style={{
+                          width: `${dims.width}px`,
+                          height: `${dims.height}px`,
+                          transform: `scale(${scaleVal})`,
+                        }}
+                      />
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#FFFDF7] p-6 text-center">
+                        {previewLoading ? (
+                          <Loader2 className="h-7 w-7 animate-spin text-amber-500" />
+                        ) : (
+                          <Sparkles className="h-7 w-7 text-amber-500" />
+                        )}
+                        <p className="font-mono text-xs font-bold text-zinc-900">
+                          {previewLoading
+                            ? 'Building Live Preview...'
+                            : hasClickedGenerate && timeline.length > 0
+                              ? 'Scene & Breakdown ready! Click Generate to build video.'
+                              : 'Enter a prompt & click Generate Scene'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 );
               })()}
 
-              {stageTab === 'video' && activeJob?.videoUrl && (
-                <div className="relative h-[480px] w-[270px] overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B] sm:h-[576px] sm:w-[324px]">
+              {stageTab === 'video' && activeJob?.videoUrl && (() => {
+                const jobAspect =
+                  (activeJob.spec?.aspectRatio as AspectRatio | undefined) ||
+                  (generationMode === 'freeform' ? aspectRatio : '9:16');
+                const videoBoxCls =
+                  jobAspect === '16:9'
+                    ? 'h-[198px] w-[352px] sm:h-[252px] sm:w-[448px]'
+                    : jobAspect === '1:1'
+                      ? 'h-[280px] w-[280px] sm:h-[340px] sm:w-[340px]'
+                      : 'h-[480px] w-[270px] sm:h-[576px] sm:w-[324px]';
+                return (
+                <div className={`relative overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B] ${videoBoxCls}`}>
                   <video
                     key={activeJob.videoUrl}
                     src={activeJob.videoUrl}
@@ -1265,7 +1304,8 @@ export default function StudioPage() {
                     className="h-full w-full object-contain"
                   />
                 </div>
-              )}
+                );
+              })()}
 
               {stageTab === 'sheet' && activeJob?.sheetUrl && (
                 <div className="w-full overflow-hidden rounded-xl border-2 border-zinc-900 bg-black p-2">
@@ -1283,8 +1323,12 @@ export default function StudioPage() {
           {activeJob && (
             <div className={BRUTAL_CARD}>
               <div className="mb-2 flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-zinc-900">
-                  Render Job: {activeJob.skillId}
+                <span className="truncate font-mono text-xs font-bold text-zinc-900">
+                  Render Job:{' '}
+                  {String(activeJob.spec?.title || '').trim() ||
+                    (activeJob.skillId === 'custom'
+                      ? 'Freeform AI'
+                      : getSkill(activeJob.skillId)?.name || activeJob.skillId)}
                 </span>
                 <div className="flex items-center gap-2">
                   {activeJob.status === 'error' && (
@@ -1346,8 +1390,20 @@ export default function StudioPage() {
                     className="flex w-full items-center justify-between rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-3 py-2 text-left text-xs transition hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-50"
                   >
                     <div className="min-w-0 pr-2">
-                      <span className="font-mono font-bold text-zinc-950">{j.skillId}</span>
-                      <p className="truncate text-[11px] text-zinc-600">{j.prompt || 'Custom spec'}</p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-mono font-bold text-zinc-950">
+                          {String(j.spec?.title || '').trim() ||
+                            (j.skillId === 'custom'
+                              ? 'Freeform AI'
+                              : getSkill(j.skillId)?.name || j.skillId)}
+                        </span>
+                        <span className="shrink-0 rounded border border-zinc-900 bg-amber-100 px-1 py-0.2 font-mono text-[9px] font-bold text-zinc-800">
+                          {j.skillId === 'custom'
+                            ? `${String(j.spec?.aspectRatio || '9:16')} · ${Number(j.spec?.duration || 5)}s`
+                            : getSkill(j.skillId)?.name || j.skillId}
+                        </span>
+                      </div>
+                      <p className="truncate text-[11px] text-zinc-600">{j.prompt || 'Generated video'}</p>
                     </div>
                     <span
                       className={`shrink-0 rounded border border-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${j.status === 'done'
