@@ -106,7 +106,69 @@ export function prepare(templatePath, spec, dur, workDir, three = false) {
 
   const html = fs.readFileSync(templatePath, 'utf-8');
   const data = JSON.stringify(spec).replace(/<\//g, '<\\/');
-  const outHtml = html.replace(/__SPEC__/g, data).replace(/__DURATION__/g, dur.toFixed(3));
+  let outHtml = html.replace(/__SPEC__/g, data).replace(/__DURATION__/g, dur.toFixed(3));
+
+  if (
+    spec?.ttsSynced &&
+    Array.isArray(spec.captions) &&
+    spec.captions.length > 0 &&
+    spec.showCaptions !== false &&
+    !html.includes('ttsSynced')
+  ) {
+    // Disable any hardcoded unsynced drawCaption()/drawCaptions() calls in AI HTML
+    outHtml = outHtml.replace(/(?<!function\s+)\bdrawCaptions?\s*\([^)]*\)\s*;/g, '');
+    const capData = JSON.stringify(spec.captions).replace(/<\//g, '<\\/');
+    const accentColor = JSON.stringify(String(spec.accent || '#fbbf24'));
+    const overlayScript = `
+<canvas id="__tts_cap" width="1080" height="1920" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:50"></canvas>
+<script>
+(function(){
+  const c = document.getElementById('__tts_cap');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const CAPS = ${capData};
+  const ACCENT = ${accentColor};
+  let lastKey = '';
+  function drawCap(t) {
+    const active = CAPS.find((x) => t >= x[0] && t <= x[1]);
+    const key = active ? active[0] + ':' + active[2] : 'none';
+    if (key === lastKey) return;
+    lastKey = key;
+    ctx.clearRect(0, 0, 1080, 1920);
+    if (!active) return;
+    const text = String(active[2] || '').trim();
+    if (!text) return;
+    ctx.save();
+    ctx.font = '700 36px Poppins, sans-serif';
+    const tw = Math.min(900, ctx.measureText(text).width + 64);
+    const th = 76;
+    const cx = 540, cy = 1350;
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.92)';
+    ctx.strokeStyle = ACCENT;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(cx - tw / 2, cy, tw, th, 18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, cx, cy + 50, 840);
+    ctx.restore();
+  }
+  function hook() {
+    const tl = window.__timelines && window.__timelines['main'];
+    if (!tl || !window.gsap) return setTimeout(hook, 30);
+    drawCap(tl.time());
+    window.gsap.ticker.add(() => drawCap(tl.time()));
+  }
+  hook();
+})();
+</script>`;
+    outHtml = outHtml.includes('</body>')
+      ? outHtml.replace('</body>', `${overlayScript}\n</body>`)
+      : `${outHtml}\n${overlayScript}`;
+  }
+
   fs.writeFileSync(path.join(workDir, 'index.html'), outHtml, 'utf-8');
 
   const fontsDir = path.join(KIT_DIR, 'fonts');

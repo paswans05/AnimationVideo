@@ -48,11 +48,11 @@ const outMp4 = spec.out
 const workDir = path.join(specDir, '.work', path.basename(outMp4, path.extname(outMp4)));
 
 checkSetup(three);
-prepare(templatePath, spec, dur, workDir, three);
 
 const audioPreset = String(spec.audio || 'auto');
+const stageAudioPath = path.join(specDir, '_audio.wav');
 const audioPath = path.join(workDir, 'audio.wav');
-const hasAudio = generateTrackWithVoiceover(audioPath, {
+const audioRes = generateTrackWithVoiceover(stageAudioPath, {
   duration: dur,
   preset: audioPreset,
   skillId,
@@ -60,6 +60,16 @@ const hasAudio = generateTrackWithVoiceover(audioPath, {
   voice: String(spec.voice || 'none'),
   voiceText: String(spec.voiceText || ''),
 });
+const hasAudio = Boolean(audioRes?.hasAudio) && fs.existsSync(stageAudioPath);
+if (Array.isArray(audioRes?.captions) && audioRes.captions.length > 0) {
+  spec.captions = audioRes.captions;
+  spec.ttsSynced = true;
+}
+
+prepare(templatePath, spec, dur, workDir, three);
+if (hasAudio) {
+  fs.renameSync(stageAudioPath, audioPath);
+}
 
 if (hasAudio) {
   const rawMp4 = path.join(workDir, 'raw_silent.mp4');

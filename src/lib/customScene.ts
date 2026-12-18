@@ -280,8 +280,22 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
     ctx.fillRect(0, 0, W, H);
   }
 
-  function drawThemeScene(t, p) {
-    const theme = SPEC.theme || '${theme}';
+  function classifyBeatScene(sceneText, fallbackTheme) {
+    const s = String(sceneText || '').toLowerCase();
+    if (/(character|walk|walking|boy|girl|person|hero|curious|excited)/.test(s) && !/(rocket|cyberpunk|robot)/.test(s)) return 'character';
+    if (/(magic|magical|discover|surprise|happiness|enchanted|wonder|portal)/.test(s)) return 'magic';
+    if (/(village|sunrise|bird|birds|tree|trees|wind|meadow|morning)/.test(s)) return 'village';
+    if (/(space|rocket|mars|moon|planet|star|galaxy|orbit|cosmic|nebula|atmosphere|launch)/.test(s)) return 'space';
+    if (/(cyberpunk|neon|city|rain|car|street|tokyo|synth|skyline|highway|metropolis)/.test(s)) return 'cyberpunk';
+    if (/(ocean|sea|water|wave|waves|fish|whale|ship|island|beach)/.test(s)) return 'ocean';
+    if (/(ai|robot|code|tech|circuit|network|neural|data|quantum|cyber)/.test(s)) return 'tech';
+    if (/(money|finance|growth|chart|profit|startup|revenue|stock)/.test(s)) return 'finance';
+    return fallbackTheme;
+  }
+
+  function drawThemeScene(t, p, activeBeat) {
+    const baseTheme = SPEC.theme || '${theme}';
+    const theme = classifyBeatScene(activeBeat && activeBeat.scene, baseTheme);
 
     // Particles
     for (const pt of particles) {
@@ -557,6 +571,116 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.arc(ax - a.r * 0.25, ay - a.r * 0.25, a.r * 0.3, 0, TAU); ctx.fill();
       }
+    } else if (theme === 'village') {
+      // Sunrise over peaceful village with swaying trees & flying birds
+      const sunY = 1040 - p * 260;
+      const sunHalo = ctx.createRadialGradient(540, sunY, 40, 540, sunY, 420);
+      sunHalo.addColorStop(0, '#fef08a');
+      sunHalo.addColorStop(0.45, 'rgba(251, 146, 60, 0.55)');
+      sunHalo.addColorStop(1, 'transparent');
+      ctx.fillStyle = sunHalo;
+      ctx.beginPath(); ctx.arc(540, sunY, 420, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.arc(540, sunY, 115, 0, TAU); ctx.fill();
+
+      // Rolling hills
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.moveTo(0, 1440); ctx.quadraticCurveTo(320, 1280, 680, 1410); ctx.quadraticCurveTo(900, 1480, 1080, 1360); ctx.lineTo(1080, 1920); ctx.lineTo(0, 1920); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.moveTo(0, 1560); ctx.quadraticCurveTo(460, 1430, 1080, 1580); ctx.lineTo(1080, 1920); ctx.lineTo(0, 1920); ctx.closePath(); ctx.fill();
+
+      // Village cottages
+      [[220, 1370], [450, 1390], [740, 1380]].forEach(([hx, hy], idx) => {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(hx, hy, 110, 85);
+        ctx.fillStyle = '#9a3412';
+        ctx.beginPath(); ctx.moveTo(hx - 14, hy); ctx.lineTo(hx + 55, hy - 55); ctx.lineTo(hx + 124, hy); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(hx + 38, hy + 26, 32, 32);
+        // Swaying tree next to house
+        const sway = Math.sin(t * 2.5 + idx) * 10;
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(hx - 48, hy + 15, 16, 70);
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath(); ctx.arc(hx - 40 + sway, hy - 5, 42, 0, TAU); ctx.fill();
+      });
+
+      // Flying birds
+      for (let b = 0; b < 6; b++) {
+        const bx = ((b * 190 + t * 140) % (W + 120)) - 60;
+        const by = 620 + b * 42 + Math.sin(t * 4 + b) * 16;
+        const wing = Math.sin(t * 10 + b) * 12;
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(bx - 18, by - wing);
+        ctx.quadraticCurveTo(bx - 6, by - 12, bx, by);
+        ctx.quadraticCurveTo(bx + 6, by - 12, bx + 18, by - wing);
+        ctx.stroke();
+      }
+    } else if (theme === 'character') {
+      // Expressive animated character walking along sunlit village path
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 1460, W, 460);
+      ctx.fillStyle = '#334155';
+      ctx.beginPath(); ctx.moveTo(0, 1680); ctx.quadraticCurveTo(540, 1520, 1080, 1680); ctx.lineTo(1080, 1920); ctx.lineTo(0, 1920); ctx.closePath(); ctx.fill();
+
+      // Parallax swaying trees
+      for (let i = 0; i < 4; i++) {
+        const tx = ((i * 340 - t * 90 + 1360) % 1360) - 140;
+        const sway = Math.sin(t * 2 + i) * 8;
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(tx - 12, 1260, 24, 210);
+        ctx.fillStyle = '#166534';
+        ctx.beginPath(); ctx.arc(tx + sway, 1220, 75, 0, TAU); ctx.fill();
+      }
+
+      // Animated character walking
+      const cx = 320 + ((t * 95) % 440);
+      const bob = Math.abs(Math.sin(t * 7)) * 16;
+      const cy = 1360 - bob;
+      const stride = Math.sin(t * 7) * 26;
+
+      // Legs
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 18;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - 12, cy + 75); ctx.lineTo(cx - 12 + stride, cy + 145); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 12, cy + 75); ctx.lineTo(cx + 12 - stride, cy + 145); ctx.stroke();
+      // Torso
+      ctx.fillStyle = '${accent}';
+      ctx.beginPath(); ctx.roundRect(cx - 34, cy - 10, 68, 92, 24); ctx.fill();
+      // Head + expressive eyes
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(cx, cy - 52, 42, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(cx + 12, cy - 58, 6, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + 28, cy - 58, 5, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx + 18, cy - 42, 12, 0.1, Math.PI - 0.3); ctx.stroke();
+    } else if (theme === 'magic') {
+      // Magical discovery with glowing orb & swirling sparkles
+      const orbR = 95 + Math.sin(t * 5) * 14;
+      const mg = ctx.createRadialGradient(540, 1020, 15, 540, 1020, 380);
+      mg.addColorStop(0, '#fef08a');
+      mg.addColorStop(0.35, '${accent}aa');
+      mg.addColorStop(0.7, '${accent2}44');
+      mg.addColorStop(1, 'transparent');
+      ctx.fillStyle = mg;
+      ctx.beginPath(); ctx.arc(540, 1020, 380, 0, TAU); ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(540, 1020, orbR * 0.45, 0, TAU); ctx.fill();
+
+      for (let i = 0; i < 24; i++) {
+        const ang = t * 1.8 + (i / 24) * TAU;
+        const rad = 160 + Math.sin(t * 3 + i) * 70;
+        const sx = 540 + Math.cos(ang) * rad;
+        const sy = 1020 + Math.sin(ang) * rad;
+        ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#f472b6';
+        ctx.beginPath(); ctx.arc(sx, sy, 6 + (i % 4) * 2, 0, TAU); ctx.fill();
+      }
     } else {
       // Nature: glowing sunrise + rays + layered atmospheric mountains
       const sunY = 1220 - p * 340;
@@ -583,22 +707,23 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
     }
   }
 
-  function drawHud(t) {
+  function drawHud(t, activeBeat, beatIdx) {
     const easeOut = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
     const pillP = easeOut((t - 0.1) / 0.45);
     const titleP = easeOut((t - 0.25) / 0.6);
     const subP = easeOut((t - 0.5) / 0.6);
 
     ctx.save();
-    // Pill badge
-    const pillText = '${theme.toUpperCase()}';
+    // Pill badge showing active breakdown beat
+    const beatRange = activeBeat && activeBeat.range ? activeBeat.range : '${theme.toUpperCase()}';
+    const pillText = activeBeat ? beatRange + ' · BEAT ' + (beatIdx + 1) : '${theme.toUpperCase()}';
     ctx.font = '700 24px Poppins, sans-serif';
     const pw = ctx.measureText(pillText).width + 44;
     const px = 96, py = 240 + (1 - pillP) * 28;
     ctx.globalAlpha = pillP;
-    ctx.fillStyle = 'rgba(255,255,255,0.1)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.strokeStyle = '${accent}';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.roundRect(px, py, pw, 48, 24);
     ctx.fill();
@@ -615,11 +740,11 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
     ctx.shadowBlur = 28;
     ctx.fillText(titleText, 96, 368 + (1 - titleP) * 36, W - 192);
 
-    // Subtitle
-    const subText = String(SPEC.subtitle || '');
+    // Active breakdown scene subtitle
+    const subText = (activeBeat && activeBeat.scene) ? String(activeBeat.scene) : String(SPEC.subtitle || '');
     if (subText) {
-      ctx.globalAlpha = subP * 0.82;
-      ctx.font = '400 36px Poppins, sans-serif';
+      ctx.globalAlpha = subP * 0.88;
+      ctx.font = '400 32px Poppins, sans-serif';
       ctx.fillText(subText, 96, 434 + (1 - subP) * 28, W - 192);
     }
     ctx.restore();
@@ -632,7 +757,13 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
     let text = '';
     let startT = 0;
 
-    if (tlList.length > 0) {
+    if (SPEC.ttsSynced && caps.length > 0) {
+      const active = caps.find((c) => t >= c[0] && t <= c[1]);
+      if (active) {
+        text = String(active[2] || '');
+        startT = active[0];
+      }
+    } else if (tlList.length > 0) {
       const idx = Math.min(tlList.length - 1, Math.max(0, Math.floor(t)));
       text = String((tlList[idx] && tlList[idx].caption) || '');
       startT = idx;
@@ -669,9 +800,12 @@ html,body,#root{width:1080px;height:1920px;overflow:hidden;background:${bg1};fon
 
   function draw(t) {
     const p = Math.max(0, Math.min(1, t / DUR));
+    const tlList = Array.isArray(SPEC.timeline) ? SPEC.timeline : [];
+    const beatIdx = tlList.length > 0 ? Math.min(tlList.length - 1, Math.max(0, Math.floor(t))) : 0;
+    const activeBeat = tlList.length > 0 ? tlList[beatIdx] : null;
     drawBackground(t);
-    drawThemeScene(t, p);
-    drawHud(t);
+    drawThemeScene(t, p, activeBeat);
+    drawHud(t, activeBeat, beatIdx);
     drawCaptions(t);
   }
 

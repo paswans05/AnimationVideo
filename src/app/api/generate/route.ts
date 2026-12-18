@@ -55,12 +55,13 @@ function buildCustomSceneInstruction(targetDuration: number): string {
 You MUST follow these pre-defined quality standards for SCENE, VOICE, and CAPTION:
 
 === 1. PRE-DEFINED SCENE QUALITY RULES ===
+- Drive draw(t) directly from SPEC.timeline[idx] (idx = Math.min(SPEC.timeline.length - 1, Math.floor(t))) so EVERY second's beat in the Generated Breakdown renders its own distinct visual scene matching SPEC.timeline[idx].scene (not a single static scene).
 - If the prompt has multiple scenes (e.g. "Scene 1: ... Scene 2: ... Scene 3: ... Scene 4: ..."), split the ${targetDuration}s duration cleanly across EVERY scene using dedicated drawScene1/drawScene2/... functions with smooth crossfade/wipe transitions.
 - Every scene MUST have multi-layered depth: rich gradient sky/backdrop, parallax midground (hills, village, skyline, trees, nebulae), expressive animated foreground characters/subjects (eyes, limbs, motion), ambient particles (birds, fireflies, dust, stars, sparkles), and radial lighting/glow.
 - Never render static frames or plain solid backgrounds — keep subtle camera/wind/particle motion alive in every second.
 
 === 2. PRE-DEFINED VOICEOVER ("voiceText") RULES ===
-- Write a warm, natural, story-driven spoken narration (~${Math.round(targetDuration * 2.2)} words total for ${targetDuration}s) that flows smoothly across all scenes.
+- Write a warm, natural, story-driven spoken narration (~${Math.round(targetDuration * 1.9)} words total for ${targetDuration}s) that flows smoothly across all scenes without rushing.
 - NEVER say "Scene 1" or "Scene 2" out loud. Use natural commas and periods so TTS pacing sounds human.
 
 === 3. PRE-DEFINED CAPTION & TIMELINE RULES ===
@@ -74,7 +75,8 @@ You MUST follow these pre-defined quality standards for SCENE, VOICE, and CAPTIO
 3. Available local fonts in fonts/: poppins-latin-400-normal.woff2, poppins-latin-700-normal.woff2
 4. Read const SPEC = __SPEC__; and const DUR = Number(document.getElementById('root').dataset.duration) || ${targetDuration};
 5. Draw everything onto <canvas id="c" width="1080" height="1920"></canvas> (including visuals, characters, and captions).
-6. For captions on canvas: check if (SPEC.showCaptions !== false && Array.isArray(SPEC.timeline)) and draw SPEC.timeline[Math.min(SPEC.timeline.length - 1, Math.floor(t))].caption inside a crisp dark pill at y=1350 (inside Instagram safe area).
+6. Do NOT draw captions inside your canvas code — leave y=1320..1460 clear so AnimationVideo's synced TTS caption overlay renders cleanly without overlapping.
+7. NEVER hardcode SPEC — you MUST write: const SPEC = __SPEC__;
 7. Create const tl = gsap.timeline({ paused: true });
    Drive all canvas drawing deterministically from tl: tl.to(state, { t: DUR, duration: DUR, ease: 'none', onUpdate: () => draw(state.t) }, 0);
    Also set tl.set({}, {}, DUR);
@@ -88,7 +90,7 @@ Return ONLY valid JSON:
   "subtitle": "short supporting line",
   "duration": ${targetDuration},
   "accent": "#rrggbb",
-  "voiceText": "natural engaging spoken narration covering all scenes for ${targetDuration} seconds (~${Math.round(targetDuration * 2.2)} words)",
+  "voiceText": "natural engaging spoken narration covering all scenes for ${targetDuration} seconds (~${Math.round(targetDuration * 1.9)} words)",
   "timeline": [
     { "range": "0s – 1s", "scene": "exact visual action in this second", "audio": "exact spoken phrase in this second", "caption": "2-5 word caption from voiceText" }
   ],

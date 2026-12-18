@@ -30,9 +30,10 @@ if (!fs.existsSync(templatePath)) {
 }
 
 checkSetup(three);
-prepare(templatePath, spec, dur, outDir, three);
 const audioPreset = String(spec.audio || 'auto');
-const hasAudio = generateTrackWithVoiceover(path.join(outDir, 'audio.wav'), {
+const stageAudioPath = path.join(path.dirname(outDir), '_audio.wav');
+const finalAudioPath = path.join(outDir, 'audio.wav');
+const audioRes = generateTrackWithVoiceover(stageAudioPath, {
   duration: dur,
   preset: audioPreset,
   skillId,
@@ -40,4 +41,13 @@ const hasAudio = generateTrackWithVoiceover(path.join(outDir, 'audio.wav'), {
   voice: String(spec.voice || 'none'),
   voiceText: String(spec.voiceText || ''),
 });
+const hasAudio = Boolean(audioRes?.hasAudio) && fs.existsSync(stageAudioPath);
+if (Array.isArray(audioRes?.captions) && audioRes.captions.length > 0) {
+  spec.captions = audioRes.captions;
+  spec.ttsSynced = true;
+}
+prepare(templatePath, spec, dur, outDir, three);
+if (hasAudio) {
+  fs.renameSync(stageAudioPath, finalAudioPath);
+}
 console.log(JSON.stringify({ ok: true, duration: dur, three, hasAudio }));
