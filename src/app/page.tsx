@@ -65,7 +65,7 @@ export default function StudioPage() {
   const [hasNvidiaKey, setHasNvidiaKey] = useState(false);
   const [maskedNvidiaKey, setMaskedNvidiaKey] = useState('');
   const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
-  const [selectedModel, setSelectedModel] = useState<string>('gemini-2.5-flash');
+  const [selectedModel, setSelectedModel] = useState<string>('gemini-3-flash-preview');
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [videoDuration, setVideoDuration] = useState<number>(5);
@@ -544,7 +544,7 @@ export default function StudioPage() {
                 Animation<span className="text-amber-500">Video</span>
               </span>
             </Link>
-    </div>
+          </div>
 
           <nav className="order-3 flex w-full items-center justify-center gap-2 md:order-2 md:w-auto lg:absolute lg:left-1/2 lg:-translate-x-1/2">
             <Link
@@ -557,7 +557,7 @@ export default function StudioPage() {
               href="/overlay"
               className="inline-flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-white px-3 font-mono text-xs font-bold uppercase text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] transition hover:bg-amber-100 sm:h-9 sm:flex-none sm:px-3.5"
             >
-              Overlay
+              OBS Overlay
             </Link>
           </nav>
 
@@ -596,8 +596,8 @@ export default function StudioPage() {
               <span className="sm:hidden">{hasAnyKey ? 'Keys Set' : 'API Keys'}</span>
               <span className="hidden sm:inline">{hasAnyKey ? 'API Keys Set' : 'Set API Keys'}</span>
             </button>
-    </div>
-    </div>
+          </div>
+        </div>
       </header>
 
       {/* Top Alert Banner for Errors */}
@@ -655,7 +655,7 @@ export default function StudioPage() {
                     {qp.label}
                   </button>
                 ))}
-    </div>
+              </div>
 
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <div ref={durationMenuRef} className="relative">
@@ -685,8 +685,8 @@ export default function StudioPage() {
                               setDurationMenuOpen(false);
                             }}
                             className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs font-bold transition ${active
-                                ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
-                                : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
+                              ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
+                              : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
                               }`}
                           >
                             <span>{sec}s</span>
@@ -698,9 +698,9 @@ export default function StudioPage() {
                           </button>
                         );
                       })}
-    </div>
+                    </div>
                   )}
-    </div>
+                </div>
 
                 {hasAnyKey && (
                   <div ref={modelMenuRef} className="relative">
@@ -738,17 +738,17 @@ export default function StudioPage() {
                                 setModelMenuOpen(false);
                               }}
                               className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left font-mono text-xs font-bold transition ${active
-                                  ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
-                                  : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
+                                ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
+                                : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
                                 }`}
                             >
                               <span className="truncate">{m.displayName}</span>
                               <span
                                 className={`shrink-0 rounded border border-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-zinc-950 ${m.provider === 'nvidia'
-                                    ? 'bg-lime-200'
-                                    : m.badge.includes('Free')
-                                      ? 'bg-emerald-200'
-                                      : 'bg-sky-200'
+                                  ? 'bg-lime-200'
+                                  : m.badge.includes('Free')
+                                    ? 'bg-emerald-200'
+                                    : 'bg-sky-200'
                                   }`}
                               >
                                 {m.badge}
@@ -773,9 +773,9 @@ export default function StudioPage() {
                   {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                   {generating ? 'Generating...' : 'Generate Scene'}
                 </button>
-    </div>
-    </div>
-    </div>
+              </div>
+            </div>
+          </div>
 
           {/* Second-by-Second Scene, Audio & Caption Breakdown (shown right below Generate Scene) */}
           {hasClickedGenerate && timeline.length > 0 && (
@@ -817,8 +817,8 @@ export default function StudioPage() {
                       </>
                     )}
                   </button>
-    </div>
-    </div>
+                </div>
+              </div>
               {!breakdownCollapsed && (
                 <div className="mt-3 space-y-3">
                   {/* Human Voiceover Selector & Script */}
@@ -874,19 +874,19 @@ export default function StudioPage() {
                                     }
                                   }}
                                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-xs font-bold transition ${active
-                                      ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
-                                      : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
+                                    ? 'border-2 border-zinc-900 bg-amber-300 text-zinc-950'
+                                    : 'border-2 border-transparent text-zinc-800 hover:bg-amber-100'
                                     }`}
                                 >
                                   <span>{v.label}</span>
                                 </button>
                               );
                             })}
-    </div>
+                          </div>
                         )}
-    </div>
-    </div>
-    </div>
+                      </div>
+                    </div>
+                  </div>
 
                   {/* Second-by-Second Beats */}
                   <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
@@ -900,7 +900,7 @@ export default function StudioPage() {
                             {beat.range}
                           </span>
                           <span className="text-[10px] font-bold uppercase text-zinc-500">Beat {idx + 1}</span>
-    </div>
+                        </div>
 
                         <div className="space-y-2">
                           <div className="flex items-start gap-2">
@@ -908,7 +908,7 @@ export default function StudioPage() {
                               Scene
                             </span>
                             <span className="text-zinc-800">{beat.scene}</span>
-    </div>
+                          </div>
 
                           <div className="flex items-start gap-2">
                             <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-emerald-200 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
@@ -919,7 +919,7 @@ export default function StudioPage() {
                                 ? 'Background synth only (Voice OFF)'
                                 : `${voice.replace('en-US-', '').replace('en-IN-', '')} · ${beat.audio}`}
                             </span>
-    </div>
+                          </div>
 
                           <div className="flex items-start gap-2">
                             <span className="mt-0.5 w-16 shrink-0 rounded border border-zinc-900 bg-sky-200 px-1.5 py-0.5 text-center text-[10px] font-bold uppercase text-zinc-950">
@@ -927,20 +927,20 @@ export default function StudioPage() {
                             </span>
                             <span
                               className={`rounded px-2 py-0.5 ${showCaptions
-                                  ? 'border border-zinc-900 bg-zinc-950 font-bold text-amber-300'
-                                  : 'text-zinc-500 line-through'
+                                ? 'border border-zinc-900 bg-zinc-950 font-bold text-amber-300'
+                                : 'text-zinc-500 line-through'
                                 }`}
                             >
                               {beat.caption}
                             </span>
-    </div>
-    </div>
-    </div>
+                          </div>
+                        </div>
+                      </div>
                     ))}
-    </div>
-    </div>
+                  </div>
+                </div>
               )}
-    </div>
+            </div>
           )}
 
         </section>
@@ -962,7 +962,7 @@ export default function StudioPage() {
               )}
               {isVideoGenerating ? 'Generating...' : 'Generate'}
             </button>
-    </div>
+          </div>
 
           <div className={BRUTAL_CARD}>
             {/* Stage Tabs */}
@@ -995,7 +995,7 @@ export default function StudioPage() {
                 >
                   Sheet
                 </button>
-    </div>
+              </div>
 
               {stageTab === 'preview' && previewHtml && (
                 <div className="flex items-center gap-1.5">
@@ -1028,7 +1028,7 @@ export default function StudioPage() {
                   >
                     <Play className="h-3 w-3" /> Play
                   </button>
-    </div>
+                </div>
               )}
 
               {stageTab === 'video' && activeJob?.videoUrl && (
@@ -1040,7 +1040,7 @@ export default function StudioPage() {
                   <Download className="h-3 w-3" /> Download MP4
                 </a>
               )}
-    </div>
+            </div>
 
             {/* 9:16 Vertical Stage */}
             <div className="flex justify-center">
@@ -1077,12 +1077,12 @@ export default function StudioPage() {
                         {previewLoading
                           ? 'Building Live Preview...'
                           : hasClickedGenerate && timeline.length > 0
-                          ? 'Scene & Breakdown ready! Click Generate to build video.'
-                          : 'Enter a prompt & click Generate Scene'}
+                            ? 'Scene & Breakdown ready! Click Generate to build video.'
+                            : 'Enter a prompt & click Generate Scene'}
                       </p>
-    </div>
+                    </div>
                   )}
-    </div>
+                </div>
               )}
 
               {stageTab === 'video' && activeJob?.videoUrl && (
@@ -1093,7 +1093,7 @@ export default function StudioPage() {
                     controls
                     className="h-full w-full object-contain"
                   />
-    </div>
+                </div>
               )}
 
               {stageTab === 'sheet' && activeJob?.sheetUrl && (
@@ -1103,10 +1103,10 @@ export default function StudioPage() {
                   <p className="mt-2 text-center font-mono text-[11px] text-zinc-300">
                     Red frame marks Instagram Reels safe area
                   </p>
-    </div>
+                </div>
               )}
-    </div>
-    </div>
+            </div>
+          </div>
 
           {/* Render Logs */}
           {activeJob && (
@@ -1125,11 +1125,11 @@ export default function StudioPage() {
                 >
                   {activeJob.status}
                 </span>
-    </div>
+              </div>
               <pre className="max-h-36 overflow-y-auto rounded-lg border-2 border-zinc-900 bg-zinc-950 p-2.5 font-mono text-[11px] text-amber-200">
                 {activeJob.logs}
               </pre>
-    </div>
+            </div>
           )}
 
           {/* Recent Renders */}
@@ -1147,7 +1147,7 @@ export default function StudioPage() {
                 >
                   <Trash2 className="h-3 w-3" /> Clear
                 </button>
-    </div>
+              </div>
               <div className="space-y-2">
                 {recentJobs.slice(0, 6).map((j) => (
                   <button
@@ -1165,7 +1165,7 @@ export default function StudioPage() {
                     <div className="min-w-0 pr-2">
                       <span className="font-mono font-bold text-zinc-950">{j.skillId}</span>
                       <p className="truncate text-[11px] text-zinc-600">{j.prompt || 'Custom spec'}</p>
-    </div>
+                    </div>
                     <span
                       className={`shrink-0 rounded border border-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${j.status === 'done'
                         ? 'bg-emerald-300 text-zinc-950'
@@ -1178,8 +1178,8 @@ export default function StudioPage() {
                     </span>
                   </button>
                 ))}
-    </div>
-    </div>
+              </div>
+            </div>
           )}
         </section>
       </main>
@@ -1300,7 +1300,7 @@ export default function StudioPage() {
             </Link>
             <Link href="/overlay" className="inline-flex items-center gap-1.5 transition hover:text-amber-600">
               <Sparkles className="h-4 w-4" />
-              <span>Overlay</span>
+              <span>OBS Overlay</span>
             </Link>
             <a
               href="https://github.com/paswans05/AnimationVideo"

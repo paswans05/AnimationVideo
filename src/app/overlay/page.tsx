@@ -14,7 +14,7 @@ export default function OverlayPage() {
                 Animation<span className="text-amber-500">Video</span>
               </span>
             </Link>
-    </div>
+          </div>
 
           <nav className="order-3 flex w-full items-center justify-center gap-2 md:order-2 md:w-auto lg:absolute lg:left-1/2 lg:-translate-x-1/2">
             <Link
@@ -27,7 +27,7 @@ export default function OverlayPage() {
               href="/overlay"
               className="inline-flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-lg border-2 border-zinc-900 bg-amber-300 px-3 font-mono text-xs font-bold uppercase text-zinc-950 shadow-[2px_2px_0px_0px_#18181B] sm:h-9 sm:flex-none sm:px-3.5"
             >
-              Overlay
+              OBS Overlay
             </Link>
           </nav>
 
@@ -44,8 +44,8 @@ export default function OverlayPage() {
               <span>GitHub</span>
               <span className="text-amber-500">★</span>
             </a>
-    </div>
-    </div>
+          </div>
+        </div>
       </header>
 
       {/* Coming Soon Card */}
@@ -54,14 +54,14 @@ export default function OverlayPage() {
           <div className="mx-auto mb-5 inline-flex items-center gap-2 rounded-lg border-2 border-zinc-900 bg-amber-300 px-3 py-1 font-mono text-xs font-bold uppercase text-zinc-950">
             <Sparkles className="h-3.5 w-3.5" />
             Coming Soon
-    </div>
+          </div>
 
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl border-2 border-zinc-900 bg-amber-100 shadow-[3px_3px_0px_0px_#18181B]">
             <Layers className="h-7 w-7 text-zinc-950" />
-    </div>
+          </div>
 
           <h1 className="text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl">
-            Overlay Studio
+            OBS Overlay Studio
           </h1>
           <p className="mx-auto mt-3 max-w-md font-mono text-sm text-zinc-600">
             Custom captions, kinetic text overlays, HUD badges, and transparent motion graphics layers — launching soon.
@@ -75,8 +75,8 @@ export default function OverlayPage() {
               <ArrowLeft className="h-4 w-4" />
               Back to Studio
             </Link>
-    </div>
-    </div>
+          </div>
+        </div>
       </main>
       {/* Footer */}
       <footer className="mt-auto border-t-2 border-zinc-900 bg-[#FFFDF7]">
@@ -88,7 +88,7 @@ export default function OverlayPage() {
             </Link>
             <Link href="/overlay" className="inline-flex items-center gap-1.5 transition hover:text-amber-600">
               <Sparkles className="h-4 w-4" />
-              <span>Overlay</span>
+              <span>OBS Overlay</span>
             </Link>
             <a
               href="https://github.com/paswans05/AnimationVideo"

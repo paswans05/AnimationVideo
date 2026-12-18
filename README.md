@@ -55,7 +55,7 @@ Without a key, the Studio automatically uses its built-in Procedural Scene Engin
 src/
   app/
     page.tsx                          Studio UI (mobile responsive)
-    overlay/page.tsx                  Overlay Studio (Coming Soon)
+    overlay/page.tsx                  OBS Overlay Studio (Coming Soon)
     icon.svg                          App favicon
     globals.css                       Tailwind + Neo-Brutalist scrollbars
     api/

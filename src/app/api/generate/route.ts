@@ -41,7 +41,7 @@ function formatShortError(provider: string, status: number, errText: string): st
 
 function sanitizeGeminiModel(model?: string): string {
   const m = (model || '').trim().replace(/^models\//, '');
-  return /^gemini-[a-zA-Z0-9._-]+$/.test(m) ? m : 'gemini-2.5-flash';
+  return /^gemini-[a-zA-Z0-9._-]+$/.test(m) ? m : 'gemini-3-flash-preview';
 }
 
 function sanitizeNvidiaModel(model?: string): string {

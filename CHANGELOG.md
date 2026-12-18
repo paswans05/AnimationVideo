@@ -7,7 +7,7 @@ All notable changes to **AnimationVideo** are documented in this file.
 ### Added
 - **Prompt-to-Video Studio UI (`src/app/page.tsx`):**
   - Warm Cream & Amber Neo-Brutalist interface inspired by Gitingest, with themed scrollbars (`src/app/globals.css`) and full mobile responsiveness (`270×480` mobile / `324×576` desktop 9:16 stage).
-  - Centered **Studio** and **Overlay** (`/overlay` Coming Soon) navigation, live **GitHub ★** star badge, and single **Generate** action with busy-state button locking.
+  - Centered **Studio** and **OBS Overlay** (`/overlay` Coming Soon) navigation, live **GitHub ★** star badge, and single **Generate** action with busy-state button locking.
   - **Duration Selector** (`5s`, `10s`, `15s`, `20s`, `30s`, `45s`) wired end-to-end through scene generation, timeline, captions, audio, and export.
   - **Dynamic Gemini Model Lookup (`src/app/api/gemini-models/route.ts`):** Automatically fetches available `generateContent` models for the user's saved Gemini API key in a themed dropdown.
   - **`httpOnly` Cookie Key Storage (`src/app/api/key/route.ts`):** Securely stores the Gemini API key in an `httpOnly` cookie and displays the masked token in the settings modal.

@@ -8,11 +8,13 @@ export interface ModelOption {
 }
 
 const GEMINI_PREFERRED = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-lite',
-  'gemini-1.5-flash',
+  'gemini-3-flash-preview',
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite-preview',
+  'gemini-flash-latest',
 ];
 
 const NVIDIA_CURATED: ModelOption[] = [
@@ -54,7 +56,8 @@ export async function GET(req: NextRequest) {
               methods.includes('generateContent') &&
               id.startsWith('gemini-') &&
               /flash|lite/i.test(id) &&
-              !/embedding|imagen|veo|tts|aqa|robotics/i.test(id)
+              !/^gemini-(1\.5|2\.0|2\.5)-/i.test(id) &&
+              !/embedding|imagen|veo|tts|aqa|robotics|image|computer-use|transcribe/i.test(id)
             );
           })
           .map((m: { name?: string; displayName?: string }) => {
@@ -91,29 +94,10 @@ export async function GET(req: NextRequest) {
       if (res.ok) {
         const data = await res.json();
         const raw = Array.isArray(data?.data) ? data.data : [];
-        const preferredIds = new Set(NVIDIA_CURATED.map((m) => m.id));
         const liveSet = new Set(raw.map((m: { id?: string }) => m.id).filter(Boolean) as string[]);
         const liveMatched = NVIDIA_CURATED.filter((c) => liveSet.has(c.id));
 
-        const extraLive = raw
-          .filter(
-            (m: { id?: string }) =>
-              m.id &&
-              !preferredIds.has(m.id) &&
-              /(flash|it|instruct|coder|pro|ultra|qwen|llama|gemma|deepseek|kimi|glm|nemotron)/i.test(m.id) &&
-              !/embed|guard|safety|rerank|ocr|parse|retriever|translate|whisper|parakeet|riva|deplot|kosmos|neva|vila|paligemma|vision|detector|pii|calibration|decider/i.test(
-                m.id
-              )
-          )
-          .slice(0, 8)
-          .map((m: { id: string }) => ({
-            id: m.id,
-            provider: 'nvidia' as const,
-            displayName: m.id.split('/').pop() || m.id,
-            badge: 'NVIDIA Free',
-          }));
-
-        models.push(...(liveMatched.length > 0 ? liveMatched : NVIDIA_CURATED), ...extraLive);
+        models.push(...(liveMatched.length > 0 ? liveMatched : NVIDIA_CURATED));
       } else {
         models.push(...NVIDIA_CURATED);
       }
