@@ -24,6 +24,7 @@ import type { SkillMeta } from '@/lib/skills';
 import type { TimelineBeat } from '@/lib/customScene';
 import type { RenderJob } from '@/lib/jobs';
 import type { ModelOption } from '@/app/api/models/route';
+import GitHubStarPopup from '@/components/GitHubStarPopup';
 
 type StageTab = 'preview' | 'video' | 'sheet';
 
@@ -1290,6 +1291,9 @@ export default function StudioPage() {
           </div>
         </div>
       )}
+      {/* GitHub Star Support Popup (English & Hindi) */}
+      <GitHubStarPopup />
+
       {/* Footer */}
       <footer className="mt-auto border-t-2 border-zinc-900 bg-[#FFFDF7]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 font-mono text-xs font-bold text-zinc-800 sm:px-6">
