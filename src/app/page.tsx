@@ -20,11 +20,20 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import type { SkillMeta } from '@/lib/skills';
+import { SKILLS, getSkill, type SkillMeta } from '@/lib/skills';
 import type { TimelineBeat } from '@/lib/customScene';
+import {
+  compileFreeformHtml,
+  getDimensionsForAspect,
+  type AspectRatio,
+  type FreeformVideoSpec,
+  type GenerationMode,
+  type ResolutionPreset,
+} from '@/lib/freeformSpec';
 import type { RenderJob } from '@/lib/jobs';
 import type { ModelOption } from '@/app/api/models/route';
 import GitHubStarPopup from '@/components/GitHubStarPopup';
+import { SpecEditor } from '@/components/SpecEditor';
 
 type StageTab = 'preview' | 'video' | 'sheet';
 
@@ -54,6 +63,14 @@ const BRUTAL_BTN =
 export default function StudioPage() {
   const [prompt, setPrompt] = useState('');
   const [lastGeneratedPrompt, setLastGeneratedPrompt] = useState<string>('');
+  const [generationMode, setGenerationMode] = useState<GenerationMode>('freeform');
+  const [selectedStyleId, setSelectedStyleId] = useState<string>('kurzgesagt');
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>('9:16');
+  const [resolution, setResolution] = useState<ResolutionPreset>('1080p');
+  const [voiceoverEnabled, setVoiceoverEnabled] = useState<boolean>(true);
+  const [backgroundMusicEnabled, setBackgroundMusicEnabled] = useState<boolean>(true);
+  const [freeformSpec, setFreeformSpec] = useState<FreeformVideoSpec | null>(null);
+  const [showSpecEditor, setShowSpecEditor] = useState<boolean>(false);
   const [activeSkillId, setActiveSkillId] = useState<string>('custom');
   const [spec, setSpec] = useState<Record<string, unknown>>(() => structuredClone(CUSTOM_SKILL_META.defaults));
   const [customHtml, setCustomHtml] = useState<string | null>(null);
@@ -211,8 +228,8 @@ export default function StudioPage() {
             skillId,
             spec: {
               ...nextSpec,
-              audio: audioOverride ?? audioPreset,
-              voice: voiceOverride ?? voice,
+              audio: audioOverride ?? (backgroundMusicEnabled ? audioPreset : 'none'),
+              voice: voiceOverride ?? (voiceoverEnabled ? voice : 'none'),
               voiceText: voiceTextOverride ?? (typeof nextSpec.voiceText === 'string' ? nextSpec.voiceText : voiceText),
               showCaptions: captionsOverride ?? showCaptions,
             },
@@ -234,7 +251,7 @@ export default function StudioPage() {
         setPreviewLoading(false);
       }
     },
-    [audioPreset, showCaptions, voice, voiceText]
+    [audioPreset, backgroundMusicEnabled, showCaptions, voice, voiceText, voiceoverEnabled]
   );
 
   const generateFromPrompt = useCallback(
@@ -244,15 +261,22 @@ export default function StudioPage() {
       setErrorMsg(null);
       try {
         const activeModelObj = availableModels.find((m) => m.id === selectedModel);
+        const effSkillId = generationMode === 'style' ? selectedStyleId : skillChoice;
         const res = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             prompt: promptText,
-            skillId: skillChoice,
+            skillId: effSkillId,
+            generationMode,
             provider: activeModelObj?.provider,
             model: selectedModel,
             duration: videoDuration,
+            aspectRatio,
+            resolution,
+            voiceoverEnabled,
+            backgroundMusicEnabled,
+            voice,
           }),
         });
         const data = await res.json();
@@ -262,6 +286,11 @@ export default function StudioPage() {
         }
         setActiveSkillId(data.skillId);
         setSpec(data.spec);
+        if (data.freeformSpec) {
+          setFreeformSpec(data.freeformSpec as FreeformVideoSpec);
+        } else {
+          setFreeformSpec(null);
+        }
         if (typeof data.spec?.voiceText === 'string') {
           setVoiceText(data.spec.voiceText);
         }
@@ -285,7 +314,18 @@ export default function StudioPage() {
         setGenerating(false);
       }
     },
-    [availableModels, selectedModel, videoDuration]
+    [
+      aspectRatio,
+      availableModels,
+      backgroundMusicEnabled,
+      generationMode,
+      resolution,
+      selectedModel,
+      selectedStyleId,
+      videoDuration,
+      voice,
+      voiceoverEnabled,
+    ]
   );
 
   const handleBrowserExport = async (renderSkillId: string, renderSpec: Record<string, unknown>) => {
@@ -436,7 +476,13 @@ export default function StudioPage() {
         body: JSON.stringify({
           skillId: renderSkillId,
           prompt,
-          spec: { ...renderSpec, audio: audioPreset, voice, voiceText, showCaptions },
+          spec: {
+            ...renderSpec,
+            audio: backgroundMusicEnabled ? audioPreset : 'none',
+            voice: voiceoverEnabled ? voice : 'none',
+            voiceText,
+            showCaptions,
+          },
           customHtml: renderSkillId === 'custom' ? renderHtml : undefined,
         }),
       });
@@ -627,10 +673,90 @@ export default function StudioPage() {
         <section className="space-y-6 lg:col-span-7">
           {/* Prompt Box */}
           <div className={BRUTAL_CARD}>
-            <label className="mb-2.5 flex items-center gap-2 text-sm font-bold text-zinc-950">
-              <Sparkles className="h-4 w-4 text-amber-600" />
-              Describe Your Video Prompt
-            </label>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-sm font-bold text-zinc-950">
+                <Sparkles className="h-4 w-4 text-amber-600" />
+                Describe Your Video Prompt
+              </label>
+              <div
+                className="inline-flex rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] p-0.5 shadow-[2px_2px_0px_0px_#18181B]"
+                role="group"
+                aria-label="Generation mode"
+              >
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setGenerationMode('freeform');
+                    setActiveSkillId('custom');
+                  }}
+                  className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-bold transition ${
+                    generationMode === 'freeform'
+                      ? 'bg-amber-300 text-zinc-950'
+                      : 'text-zinc-700 hover:bg-amber-100'
+                  }`}
+                >
+                  Freeform AI
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setGenerationMode('style');
+                    setFreeformSpec(null);
+                    setActiveSkillId(selectedStyleId);
+                    const sk = getSkill(selectedStyleId);
+                    if (sk) setSpec(structuredClone(sk.defaults));
+                  }}
+                  className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-bold transition ${
+                    generationMode === 'style'
+                      ? 'bg-amber-300 text-zinc-950'
+                      : 'text-zinc-700 hover:bg-amber-100'
+                  }`}
+                >
+                  Style-Based
+                </button>
+              </div>
+            </div>
+
+            {generationMode === 'style' && (
+              <div className="mb-3 rounded-lg border-2 border-zinc-900 bg-amber-50 p-2.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+                  <span className="font-mono text-[11px] font-bold uppercase text-zinc-700">
+                    Choose Animation Style
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold text-zinc-600">
+                    {getSkill(selectedStyleId)?.tagline}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {SKILLS.map((sk) => {
+                    const active = sk.id === selectedStyleId;
+                    return (
+                      <button
+                        key={sk.id}
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setSelectedStyleId(sk.id);
+                          setActiveSkillId(sk.id);
+                          setSpec(structuredClone(sk.defaults));
+                          if (!prompt.trim()) setPrompt(sk.examplePrompt);
+                        }}
+                        className={`rounded-md border-2 border-zinc-900 px-2 py-1 font-mono text-[11px] font-bold transition ${
+                          active
+                            ? 'bg-amber-300 text-zinc-950 shadow-[2px_2px_0px_0px_#18181B]'
+                            : 'bg-white text-zinc-800 hover:bg-amber-100'
+                        }`}
+                      >
+                        {sk.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
@@ -659,6 +785,51 @@ export default function StudioPage() {
               </div>
 
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                {generationMode === 'freeform' && (
+                  <>
+                    <select
+                      aria-label="Aspect Ratio"
+                      disabled={isBusy}
+                      value={aspectRatio}
+                      onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
+                      className="h-10 rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-2.5 font-mono text-xs font-bold text-zinc-950 shadow-[3px_3px_0px_0px_#18181B]"
+                    >
+                      <option value="9:16">9:16 Vertical</option>
+                      <option value="16:9">16:9 Widescreen</option>
+                      <option value="1:1">1:1 Square</option>
+                    </select>
+                    <select
+                      aria-label="Resolution"
+                      disabled={isBusy}
+                      value={resolution}
+                      onChange={(e) => setResolution(e.target.value as ResolutionPreset)}
+                      className="h-10 rounded-lg border-2 border-zinc-900 bg-[#FFFDF7] px-2.5 font-mono text-xs font-bold text-zinc-950 shadow-[3px_3px_0px_0px_#18181B]"
+                    >
+                      <option value="1080p">1080p</option>
+                      <option value="720p">720p</option>
+                    </select>
+                  </>
+                )}
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setVoiceoverEnabled((v) => !v)}
+                  className={`h-10 rounded-lg border-2 border-zinc-900 px-2.5 font-mono text-[11px] font-bold shadow-[3px_3px_0px_0px_#18181B] transition ${
+                    voiceoverEnabled ? 'bg-emerald-200 text-zinc-950' : 'bg-white text-zinc-600'
+                  }`}
+                >
+                  Voice: {voiceoverEnabled ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setBackgroundMusicEnabled((v) => !v)}
+                  className={`h-10 rounded-lg border-2 border-zinc-900 px-2.5 font-mono text-[11px] font-bold shadow-[3px_3px_0px_0px_#18181B] transition ${
+                    backgroundMusicEnabled ? 'bg-amber-200 text-zinc-950' : 'bg-white text-zinc-600'
+                  }`}
+                >
+                  Music: {backgroundMusicEnabled ? 'ON' : 'OFF'}
+                </button>
                 <div ref={durationMenuRef} className="relative">
                   <button
                     type="button"
@@ -944,6 +1115,61 @@ export default function StudioPage() {
             </div>
           )}
 
+          {(hasClickedGenerate || generationMode === 'style') && (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowSpecEditor((v) => !v)}
+                className={`${BRUTAL_BTN} w-full bg-[#FFFDF7] px-4 py-2 font-mono text-xs text-zinc-950 hover:bg-amber-100`}
+              >
+                {showSpecEditor ? 'Hide Storyboard & Scene Editor' : 'Open Storyboard & Scene Editor'}
+              </button>
+              {showSpecEditor && (
+                <SpecEditor
+                  skill={getSkill(activeSkillId) || CUSTOM_SKILL_META}
+                  spec={spec}
+                  onChange={(nextSpec) => setSpec(nextSpec)}
+                  freeformSpec={generationMode === 'freeform' ? freeformSpec : null}
+                  onFreeformChange={(nextFf) => {
+                    setFreeformSpec(nextFf);
+                    setSpec(nextFf as unknown as Record<string, unknown>);
+                    setTimeline(nextFf.timeline);
+                    setCustomHtml(compileFreeformHtml(nextFf));
+                    setAspectRatio(nextFf.aspectRatio);
+                    setResolution(nextFf.resolution);
+                  }}
+                  onRegenerateStoryboard={() => generateFromPrompt(prompt, 'custom')}
+                  onRegenerateScene={(idx) => {
+                    if (!freeformSpec) return;
+                    const sc = freeformSpec.scenes[idx];
+                    if (!sc) return;
+                    const refreshed = {
+                      ...sc,
+                      camera: (['zoom-in', 'zoom-out', 'pan-left', 'pan-right'] as const)[
+                        (idx + 1) % 4
+                      ],
+                      transition: (['fade', 'wipe', 'zoom', 'slide'] as const)[(idx + 1) % 4],
+                    };
+                    const nextScenes = freeformSpec.scenes.map((s, i) => (i === idx ? refreshed : s));
+                    const nextFf: FreeformVideoSpec = { ...freeformSpec, scenes: nextScenes };
+                    setFreeformSpec(nextFf);
+                    setSpec(nextFf as unknown as Record<string, unknown>);
+                    setCustomHtml(compileFreeformHtml(nextFf));
+                  }}
+                  onApplyPreview={() => {
+                    const htmlToUse =
+                      generationMode === 'freeform' && freeformSpec
+                        ? compileFreeformHtml(freeformSpec)
+                        : customHtml;
+                    if (htmlToUse !== customHtml) setCustomHtml(htmlToUse);
+                    refreshPreview(activeSkillId, spec, htmlToUse);
+                  }}
+                  busy={isBusy}
+                />
+              )}
+            </div>
+          )}
+
         </section>
 
         {/* Right Column: Actions + 9:16 Stage + Logs + History */}
@@ -1043,10 +1269,32 @@ export default function StudioPage() {
               )}
             </div>
 
-            {/* 9:16 Vertical Stage */}
+            {/* Dynamic Aspect Ratio Stage (9:16, 16:9, 1:1) */}
             <div className="flex justify-center">
-              {stageTab === 'preview' && (
-                <div className="relative h-[480px] w-[270px] overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B] sm:h-[576px] sm:w-[324px]">
+              {stageTab === 'preview' && (() => {
+                const activeAspect =
+                  generationMode === 'freeform' ? aspectRatio : '9:16';
+                const dims = getDimensionsForAspect(activeAspect, resolution);
+                const boxCls =
+                  activeAspect === '16:9'
+                    ? 'h-[198px] w-[352px] sm:h-[252px] sm:w-[448px]'
+                    : activeAspect === '1:1'
+                      ? 'h-[280px] w-[280px] sm:h-[340px] sm:w-[340px]'
+                      : 'h-[480px] w-[270px] sm:h-[576px] sm:w-[324px]';
+                const scaleVal =
+                  activeAspect === '16:9'
+                    ? resolution === '1080p'
+                      ? 448 / 1920
+                      : 448 / 1280
+                    : activeAspect === '1:1'
+                      ? resolution === '1080p'
+                        ? 340 / 1080
+                        : 340 / 720
+                      : resolution === '1080p'
+                        ? 324 / 1080
+                        : 324 / 720;
+                return (
+                <div className={`relative overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B] ${boxCls}`}>
                   {previewAudioUrl && (
                     <audio
                       ref={audioRef}
@@ -1061,10 +1309,11 @@ export default function StudioPage() {
                       key={previewKey}
                       srcDoc={previewHtml}
                       title="Live Animation Preview"
-                      className="origin-top-left border-0 scale-[0.25] sm:scale-[0.3]"
+                      className="origin-top-left border-0"
                       style={{
-                        width: '1080px',
-                        height: '1920px',
+                        width: `${dims.width}px`,
+                        height: `${dims.height}px`,
+                        transform: `scale(${scaleVal})`,
                       }}
                     />
                   ) : (
@@ -1084,7 +1333,8 @@ export default function StudioPage() {
                     </div>
                   )}
                 </div>
-              )}
+                );
+              })()}
 
               {stageTab === 'video' && activeJob?.videoUrl && (
                 <div className="relative h-[480px] w-[270px] overflow-hidden rounded-xl border-2 border-zinc-900 bg-black shadow-[4px_4px_0px_0px_#18181B] sm:h-[576px] sm:w-[324px]">
@@ -1116,16 +1366,28 @@ export default function StudioPage() {
                 <span className="font-mono text-xs font-bold text-zinc-900">
                   Render Job: {activeJob.skillId}
                 </span>
-                <span
-                  className={`rounded-md border border-zinc-900 px-2 py-0.5 font-mono text-[11px] font-bold uppercase ${activeJob.status === 'done'
-                    ? 'bg-emerald-300 text-zinc-950'
-                    : activeJob.status === 'error'
-                      ? 'bg-rose-300 text-zinc-950'
-                      : 'bg-amber-300 text-zinc-950'
-                    }`}
-                >
-                  {activeJob.status}
-                </span>
+                <div className="flex items-center gap-2">
+                  {activeJob.status === 'error' && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleRenderMp4()}
+                      className="rounded border-2 border-zinc-900 bg-amber-300 px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-950 hover:bg-amber-200"
+                    >
+                      Retry
+                    </button>
+                  )}
+                  <span
+                    className={`rounded-md border border-zinc-900 px-2 py-0.5 font-mono text-[11px] font-bold uppercase ${activeJob.status === 'done'
+                      ? 'bg-emerald-300 text-zinc-950'
+                      : activeJob.status === 'error'
+                        ? 'bg-rose-300 text-zinc-950'
+                        : 'bg-amber-300 text-zinc-950'
+                      }`}
+                  >
+                    {activeJob.status}
+                  </span>
+                </div>
               </div>
               <pre className="max-h-36 overflow-y-auto rounded-lg border-2 border-zinc-900 bg-zinc-950 p-2.5 font-mono text-[11px] text-amber-200">
                 {activeJob.logs}

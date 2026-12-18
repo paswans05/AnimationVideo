@@ -2,17 +2,22 @@
   <img src="public/logo.svg" alt="AnimationVideo Logo" width="44" height="44" align="absmiddle" />&nbsp; AnimationVideo
 </h1>
 
-A mobile-responsive prompt-to-video animation studio that turns natural-language prompts into **1080×1920 vertical videos** with human neural voiceovers, synced captions, and background soundtracks.
+A mobile-responsive **AI Motion Graphics Studio** that turns natural-language prompts into animated videos (`9:16`, `16:9`, or `1:1`, `720p` / `1080p`) with human neural voiceovers, synced captions, and background soundtracks.
 
 <p align="center">
   <img src="docs/animationvideo-demo.gif" alt="AnimationVideo Demo — Prompt to 1080x1920 Vertical Video" width="280" />
 </p>
 
+## Generation Modes
+
+1. **Freeform AI Mode (Default):** Describe any video concept in plain language — no predefined style template required. AI (Google Gemini / NVIDIA NIM) or the built-in Storyboard Engine generates a validated multi-scene `FreeformVideoSpec` with custom SVG/shape/chart/particle animations, camera motion, transitions, voiceover, and synced captions.
+2. **Style-Based Mode:** Choose from all 13 built-in styles (`PS2 Scene`, `Sims 2004`, `Roblox World`, `Anthropic Horizon`, `Vox`, `Low Poly`, `Minecraft`, `Kurzgesagt`, `Dan Koe`, `Map Route`, `Breakdown`, `Graph`, `Minimalistic Graphics`) and customize parameters in `SpecEditor`.
+
 ## What It Does
 
-1. **Type a Prompt & Pick Duration:** Enter any scene idea (e.g. *"A futuristic rocket launching from Mars into deep space"*), choose `5s–45s`, and select an available Gemini model (or run 100% offline with the built-in Procedural Engine).
-2. **Second-by-Second Breakdown:** Generates a per-second timeline showing exact **Scene** visuals, **Voice** narration, and **Caption** text — with an inline **Human Voiceover** selector and **Captions: ON/OFF** toggle.
-3. **Preview Live & Export:** Watch the 9:16 animation with synced audio in your browser, then click **Generate** to render a `1080×1920` MP4 + Instagram safe-area contact sheet locally (or export directly in-browser on Vercel).
+1. **Type a Prompt & Configure Output:** Enter any scene idea, switch between **Freeform AI** and **Style-Based**, pick Aspect Ratio (`9:16`, `16:9`, `1:1`), Resolution (`1080p`, `720p`), Duration (`5s–45s`), Voiceover & Music toggles, and an available Gemini or NVIDIA NIM model.
+2. **Storyboard & Breakdown Editor:** Generates a per-second **Breakdown** and an interactive **Storyboard & Scene Editor** (`SpecEditor`) where you can edit scene descriptions, colors, durations, camera motion, transitions, visual elements, reorder scenes, or regenerate scenes.
+3. **Preview Live & Export:** Watch the live preview with TTS-synced captions and audio in your browser, then click **Generate Video** to render an MP4 + contact sheet locally (or export directly in-browser on Vercel).
 
 ## Features
 

@@ -119,8 +119,12 @@ export function prepare(templatePath, spec, dur, workDir, three = false) {
     outHtml = outHtml.replace(/(?<!function\s+)\bdrawCaptions?\s*\([^)]*\)\s*;/g, '');
     const capData = JSON.stringify(spec.captions).replace(/<\//g, '<\\/');
     const accentColor = JSON.stringify(String(spec.accent || '#fbbf24'));
+    const outW = Number(spec?.width) || W;
+    const outH = Number(spec?.height) || H;
+    const capY = outH > outW ? Math.round(outH * 0.703) : Math.round(outH * 0.82);
+    const capFont = Math.round(Math.min(outW, outH) * 0.033);
     const overlayScript = `
-<canvas id="__tts_cap" width="1080" height="1920" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:50"></canvas>
+<canvas id="__tts_cap" width="${outW}" height="${outH}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:50"></canvas>
 <script>
 (function(){
   const c = document.getElementById('__tts_cap');
@@ -134,15 +138,15 @@ export function prepare(templatePath, spec, dur, workDir, three = false) {
     const key = active ? active[0] + ':' + active[2] : 'none';
     if (key === lastKey) return;
     lastKey = key;
-    ctx.clearRect(0, 0, 1080, 1920);
+    ctx.clearRect(0, 0, ${outW}, ${outH});
     if (!active) return;
     const text = String(active[2] || '').trim();
     if (!text) return;
     ctx.save();
-    ctx.font = '700 36px Poppins, sans-serif';
-    const tw = Math.min(900, ctx.measureText(text).width + 64);
-    const th = 76;
-    const cx = 540, cy = 1350;
+    ctx.font = '700 ${capFont}px Poppins, sans-serif';
+    const tw = Math.min(${Math.round(outW * 0.86)}, ctx.measureText(text).width + 64);
+    const th = ${Math.round(capFont * 2.1)};
+    const cx = ${Math.round(outW / 2)}, cy = ${capY};
     ctx.fillStyle = 'rgba(9, 9, 11, 0.92)';
     ctx.strokeStyle = ACCENT;
     ctx.lineWidth = 4;
@@ -152,7 +156,7 @@ export function prepare(templatePath, spec, dur, workDir, three = false) {
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
-    ctx.fillText(text, cx, cy + 50, 840);
+    ctx.fillText(text, cx, cy + ${Math.round(capFont * 1.38)}, ${Math.round(outW * 0.8)});
     ctx.restore();
   }
   function hook() {
@@ -223,19 +227,31 @@ export function renderVideo(workDir, outMp4) {
 }
 
 export function createSheet(videoPath, outJpg, n = 6) {
-  const durStr = execFileSync(
+  const probeStr = execFileSync(
     'ffprobe',
-    ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', videoPath],
+    ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', videoPath],
     { encoding: 'utf-8' }
   ).trim();
-  const dur = parseFloat(durStr) || 4.0;
+  let dur = 4.0, vw = W, vh = H;
+  try {
+    const p = JSON.parse(probeStr);
+    dur = parseFloat(p?.format?.duration) || 4.0;
+    vw = Number(p?.streams?.[0]?.width) || W;
+    vh = Number(p?.streams?.[0]?.height) || H;
+  } catch {
+    // fallback defaults
+  }
 
-  const tw = 270;
-  const th = 480;
-  const k = tw / W;
-  const draw = `drawbox=x=${Math.round(SAFE_SIDE * k)}:y=${Math.round(SAFE_TOP * k)}:w=${Math.round(
-    (W - 2 * SAFE_SIDE) * k
-  )}:h=${Math.round((SAFE_BOTTOM - SAFE_TOP) * k)}:color=red@0.8:t=2`;
+  const isLandscape = vw > vh;
+  const isSquare = vw === vh;
+  const tw = isLandscape ? 384 : isSquare ? 270 : 270;
+  const th = isLandscape ? 216 : isSquare ? 270 : 480;
+  const k = tw / vw;
+  const draw = isLandscape || isSquare
+    ? `scale=${tw}:${th}`
+    : `scale=${tw}:${th},drawbox=x=${Math.round(SAFE_SIDE * k)}:y=${Math.round(SAFE_TOP * k)}:w=${Math.round(
+        (vw - 2 * SAFE_SIDE) * k
+      )}:h=${Math.round((SAFE_BOTTOM - SAFE_TOP) * k)}:color=red@0.8:t=2`;
   const rate = n / dur;
 
   execFileSync('ffmpeg', [
@@ -245,7 +261,7 @@ export function createSheet(videoPath, outJpg, n = 6) {
     '-i',
     videoPath,
     '-vf',
-    `fps=${rate.toFixed(5)},scale=${tw}:${th},${draw},tile=${n}x1`,
+    `fps=${rate.toFixed(5)},${draw},tile=${n}x1`,
     '-frames:v',
     '1',
     outJpg,

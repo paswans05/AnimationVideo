@@ -10,17 +10,35 @@ import {
   buildNarrationForPrompt,
   buildTimeline,
   detectTheme,
-  generateProceduralScene,
   type TimelineBeat,
 } from '@/lib/customScene';
+
+import {
+  buildFallbackFreeformSpec,
+  compileFreeformHtml,
+  validateFreeformSpec,
+  type AspectRatio,
+  type FreeformVideoSpec,
+  type GenerationMode,
+  type ResolutionPreset,
+} from '@/lib/freeformSpec';
 
 interface GenerateBody {
   prompt?: string;
   skillId?: string;
+  generationMode?: GenerationMode;
   apiKey?: string;
   provider?: 'gemini' | 'nvidia';
   model?: string;
   duration?: number;
+  aspectRatio?: AspectRatio;
+  resolution?: ResolutionPreset;
+  voiceoverEnabled?: boolean;
+  backgroundMusicEnabled?: boolean;
+  voice?: string;
+  action?: 'storyboard' | 'regenerate-scene';
+  sceneIndex?: number;
+  existingSpec?: FreeformVideoSpec;
 }
 
 function formatShortError(provider: string, status: number, errText: string): string {
@@ -47,6 +65,51 @@ function sanitizeGeminiModel(model?: string): string {
 function sanitizeNvidiaModel(model?: string): string {
   const m = (model || '').trim();
   return /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(m) ? m : 'qwen/qwen4-35b-a3b';
+}
+
+function buildFreeformStoryboardInstruction(
+  targetDuration: number,
+  aspectRatio: AspectRatio,
+  resolution: ResolutionPreset
+): string {
+  const sceneCount = targetDuration >= 20 ? 5 : targetDuration >= 10 ? 4 : 3;
+  return `You are an expert AI motion-graphics director for AnimationVideo Studio.
+Independently design a custom ${targetDuration}s animated video (${aspectRatio}, ${resolution}) from the user's prompt WITHOUT forcing any predefined template.
+
+Break the concept into ${sceneCount} logical storyboard scenes whose durations sum to ${targetDuration} seconds.
+For each scene, choose cohesive colors, typography weight, camera movement ("none"|"zoom-in"|"zoom-out"|"pan-left"|"pan-right"), transition ("fade"|"wipe"|"zoom"|"slide"), and 2-4 visual elements ("shape"|"text"|"chart"|"svg"|"particles"|"illustration") with animations ("float"|"pulse"|"orbit"|"rise"|"typewriter"|"spin").
+
+Write a natural, warm spoken narration ("voiceText", ~${Math.round(targetDuration * 1.9)} words total) that flows across all scenes without saying "Scene 1".
+
+Return ONLY valid JSON:
+{
+  "title": "short 2-5 word headline",
+  "subtitle": "concise supporting tagline",
+  "duration": ${targetDuration},
+  "aspectRatio": "${aspectRatio}",
+  "resolution": "${resolution}",
+  "voiceText": "full spoken narration",
+  "scenes": [
+    {
+      "id": "scene_1",
+      "title": "Opening Hook",
+      "description": "concrete visual action in this scene",
+      "duration": ${Number((targetDuration / sceneCount).toFixed(2))},
+      "bgColor1": "#09090b",
+      "bgColor2": "#1e1b4b",
+      "accentColor": "#fbbf24",
+      "textColor": "#ffffff",
+      "fontWeight": "700",
+      "camera": "zoom-in",
+      "transition": "fade",
+      "voiceoverSegment": "narration part for this scene",
+      "elements": [
+        { "id": "el_1", "type": "particles", "label": "Ambient Glow", "x": 0.5, "y": 0.5, "size": 0.6, "color": "#fbbf24", "animation": "float" },
+        { "id": "el_2", "type": "svg", "label": "Orbital Rings", "x": 0.5, "y": 0.52, "size": 0.36, "color": "#38bdf8", "animation": "orbit" }
+      ]
+    }
+  ]
+}`;
 }
 
 function buildCustomSceneInstruction(targetDuration: number): string {
@@ -256,6 +319,116 @@ Return ONLY valid JSON: { "spec": { ... } }`;
   };
 }
 
+async function callGeminiFreeformStoryboard(
+  apiKey: string,
+  prompt: string,
+  modelId: string,
+  options: {
+    duration: number;
+    aspectRatio: AspectRatio;
+    resolution: ResolutionPreset;
+    voiceoverEnabled: boolean;
+    backgroundMusicEnabled: boolean;
+    voice: string;
+  }
+): Promise<{ spec: FreeformVideoSpec; html: string; timeline: TimelineBeat[] } | null> {
+  const sys = buildFreeformStoryboardInstruction(
+    options.duration,
+    options.aspectRatio,
+    options.resolution
+  );
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      modelId
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: `${sys}\n\nUser prompt: ${prompt}` }] }],
+        generationConfig: { temperature: 0.75, responseMimeType: 'application/json' },
+      }),
+    }
+  );
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(formatShortError('Gemini', res.status, errText));
+  }
+  const data = await res.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) return null;
+  const parsed = safeParseJsonObject(rawText);
+  const validated = validateFreeformSpec(parsed, prompt, options);
+  return {
+    spec: validated,
+    html: compileFreeformHtml(validated),
+    timeline: validated.timeline,
+  };
+}
+
+async function callNvidiaFreeformStoryboard(
+  apiKey: string,
+  prompt: string,
+  modelId: string,
+  options: {
+    duration: number;
+    aspectRatio: AspectRatio;
+    resolution: ResolutionPreset;
+    voiceoverEnabled: boolean;
+    backgroundMusicEnabled: boolean;
+    voice: string;
+  }
+): Promise<{ spec: FreeformVideoSpec; html: string; timeline: TimelineBeat[] } | null> {
+  const sys = buildFreeformStoryboardInstruction(
+    options.duration,
+    options.aspectRatio,
+    options.resolution
+  );
+  const openai = new OpenAI({ apiKey, baseURL: 'https://integrate.api.nvidia.com/v1' });
+  const baseMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
+    { role: 'system', content: sys },
+    { role: 'user', content: `User prompt: ${prompt}` },
+  ];
+
+  try {
+    let completion;
+    try {
+      completion = await openai.chat.completions.create({
+        model: modelId,
+        messages: baseMessages,
+        temperature: 0.3,
+        max_tokens: 4096,
+        stream: false,
+      });
+    } catch (firstErr) {
+      if (firstErr instanceof OpenAI.APIError && firstErr.status === 400) {
+        completion = await openai.chat.completions.create({
+          model: modelId,
+          messages: baseMessages,
+          max_tokens: 4096,
+          stream: false,
+        });
+      } else {
+        throw firstErr;
+      }
+    }
+    const rawText = completion.choices[0]?.message?.content;
+    if (!rawText) return null;
+    const parsed = safeParseJsonObject(rawText);
+    const validated = validateFreeformSpec(parsed, prompt, options);
+    return {
+      spec: validated,
+      html: compileFreeformHtml(validated),
+      timeline: validated.timeline,
+    };
+  } catch (err) {
+    if (err instanceof OpenAI.APIError) {
+      throw new Error(formatShortError(`NVIDIA [${modelId}]`, err.status ?? 500, err.message));
+    }
+    throw err;
+  }
+}
+
 async function callGeminiCustomScene(
   apiKey: string,
   prompt: string,
@@ -352,7 +525,19 @@ export async function POST(req: NextRequest) {
     const nvidiaKey = (nvidiaCookie || process.env.NVIDIA_API_KEY || '').trim();
 
     const targetDuration = Math.min(60, Math.max(3, Number(body.duration) || 5));
-    const isCustomMode = !body.skillId || body.skillId === 'auto' || body.skillId === 'custom';
+    const aspectRatio: AspectRatio =
+      body.aspectRatio === '16:9' || body.aspectRatio === '1:1' || body.aspectRatio === '9:16'
+        ? body.aspectRatio
+        : '9:16';
+    const resolution: ResolutionPreset = body.resolution === '720p' ? '720p' : '1080p';
+    const voiceoverEnabled = body.voiceoverEnabled ?? true;
+    const backgroundMusicEnabled = body.backgroundMusicEnabled ?? true;
+    const voice = body.voice || 'en-US-GuyNeural';
+    const generationMode: GenerationMode =
+      body.generationMode === 'style' || (body.skillId && body.skillId !== 'auto' && body.skillId !== 'custom')
+        ? 'style'
+        : 'freeform';
+    const isCustomMode = generationMode === 'freeform';
 
     const rawModel = (body.model || '').trim();
     const useNvidia =
@@ -360,73 +545,92 @@ export async function POST(req: NextRequest) {
       (rawModel.includes('/') && Boolean(nvidiaKey)) ||
       (!geminiKey && Boolean(nvidiaKey));
 
+    const freeformOpts = {
+      duration: targetDuration,
+      aspectRatio,
+      resolution,
+      voiceoverEnabled,
+      backgroundMusicEnabled,
+      voice,
+    };
+
     if (isCustomMode) {
       if (useNvidia && nvidiaKey) {
         try {
-          const aiScene = await callNvidiaCustomScene(
+          const aiFreeform = await callNvidiaFreeformStoryboard(
             nvidiaKey,
             prompt,
             sanitizeNvidiaModel(rawModel),
-            targetDuration
+            freeformOpts
           );
-          if (aiScene) {
+          if (aiFreeform) {
             return NextResponse.json({
               skillId: 'custom',
-              spec: aiScene.spec,
-              customHtml: aiScene.html,
-              timeline: aiScene.timeline,
+              generationMode: 'freeform',
+              spec: aiFreeform.spec,
+              freeformSpec: aiFreeform.spec,
+              customHtml: aiFreeform.html,
+              timeline: aiFreeform.timeline,
               mode: 'nvidia',
             });
           }
         } catch (err) {
-          const proc = generateProceduralScene(prompt, targetDuration);
+          const fbSpec = buildFallbackFreeformSpec(prompt, freeformOpts);
           return NextResponse.json({
             skillId: 'custom',
-            spec: proc.spec,
-            customHtml: proc.html,
-            timeline: proc.timeline,
+            generationMode: 'freeform',
+            spec: fbSpec,
+            freeformSpec: fbSpec,
+            customHtml: compileFreeformHtml(fbSpec),
+            timeline: fbSpec.timeline,
             mode: 'fallback',
-            warning: err instanceof Error ? err.message : 'NVIDIA failed, used procedural scene',
+            warning: err instanceof Error ? err.message : 'NVIDIA failed, used procedural storyboard',
           });
         }
       }
 
       if (geminiKey) {
         try {
-          const aiScene = await callGeminiCustomScene(
+          const aiFreeform = await callGeminiFreeformStoryboard(
             geminiKey,
             prompt,
             sanitizeGeminiModel(rawModel),
-            targetDuration
+            freeformOpts
           );
-          if (aiScene) {
+          if (aiFreeform) {
             return NextResponse.json({
               skillId: 'custom',
-              spec: aiScene.spec,
-              customHtml: aiScene.html,
-              timeline: aiScene.timeline,
+              generationMode: 'freeform',
+              spec: aiFreeform.spec,
+              freeformSpec: aiFreeform.spec,
+              customHtml: aiFreeform.html,
+              timeline: aiFreeform.timeline,
               mode: 'gemini',
             });
           }
         } catch (err) {
-          const proc = generateProceduralScene(prompt, targetDuration);
+          const fbSpec = buildFallbackFreeformSpec(prompt, freeformOpts);
           return NextResponse.json({
             skillId: 'custom',
-            spec: proc.spec,
-            customHtml: proc.html,
-            timeline: proc.timeline,
+            generationMode: 'freeform',
+            spec: fbSpec,
+            freeformSpec: fbSpec,
+            customHtml: compileFreeformHtml(fbSpec),
+            timeline: fbSpec.timeline,
             mode: 'fallback',
-            warning: err instanceof Error ? err.message : 'Gemini failed, used procedural scene',
+            warning: err instanceof Error ? err.message : 'Gemini failed, used procedural storyboard',
           });
         }
       }
 
-      const proc = generateProceduralScene(prompt, targetDuration);
+      const fbSpec = buildFallbackFreeformSpec(prompt, freeformOpts);
       return NextResponse.json({
         skillId: 'custom',
-        spec: proc.spec,
-        customHtml: proc.html,
-        timeline: proc.timeline,
+        generationMode: 'freeform',
+        spec: fbSpec,
+        freeformSpec: fbSpec,
+        customHtml: compileFreeformHtml(fbSpec),
+        timeline: fbSpec.timeline,
         mode: 'fallback',
       });
     }
