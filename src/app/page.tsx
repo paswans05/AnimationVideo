@@ -960,7 +960,7 @@ export default function StudioPage() {
               ) : (
                 <Film className="h-4 w-4" />
               )}
-              {isVideoGenerating ? 'Generating...' : 'Generate'}
+              {isVideoGenerating ? 'Generating...' : 'Generate Video'}
             </button>
           </div>
 
